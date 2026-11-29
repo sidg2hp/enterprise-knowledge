@@ -64,7 +64,11 @@ type AssistantMessage = {
   citationValidity?: number;
 };
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/$/, "");
+
+type CorpusSource = ApiDocument & { text: string };
+const DEMO_MODE = API_URL === "/api";
+const CACHE_KEY = "knowwise-corpus-v1";
 
 type ApiDocument = {
   document_id: string;
@@ -167,6 +171,7 @@ function SourceCard({ source }: { source: Source }) {
 }
 
 export default function Home() {
+  const [sources, setSources] = useState<CorpusSource[]>([]);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [query, setQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
@@ -182,36 +187,34 @@ export default function Home() {
   const readyCount = documents.filter((document) => document.status === "Ready").length;
   const filteredDocuments = documents.filter((document) => document.name.toLowerCase().includes(filter.toLowerCase()));
 
-  async function refreshDocuments() {
-    const response = await fetch(`${API_URL}/documents`);
-    if (!response.ok) throw new Error(`Document request failed with status ${response.status}`);
-    const data = (await response.json()) as { documents?: ApiDocument[] };
-    setDocuments((data.documents ?? []).map(mapDocument));
+  function applySources(items: CorpusSource[]) {
+    setSources(items); setDocuments(items.map(mapDocument));
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(items)); } catch { /* Remain usable if storage is unavailable. */ }
     setDocumentError("");
   }
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${API_URL}/documents`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Document request failed with status ${response.status}`);
-        return response.json() as Promise<{ documents?: ApiDocument[] }>;
-      })
-      .then((data) => {
-        if (!cancelled) setDocuments((data.documents ?? []).map(mapDocument));
-      })
-      .catch(() => {
-        if (!cancelled) setDocumentError("The knowledge base is unavailable. Start the API to load indexed documents.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  async function refreshDocuments() {
+    const response=await fetch(`${API_URL}/documents`);
+    if(!response.ok)throw new Error('Knowledge service unavailable');
+    const data=await response.json() as {documents?:ApiDocument[];sources?:CorpusSource[]};
+    if(DEMO_MODE)applySources(data.sources??[]);else setDocuments((data.documents??[]).map(mapDocument));
+  }
+  useEffect(()=>{
+    let cancelled=false;
+    if(DEMO_MODE){try{const saved=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(Array.isArray(saved)&&saved.length<=10&&saved.every(item=>typeof item.filename==='string'&&typeof item.text==='string'&&typeof item.document_id==='string')){setSources(saved);setDocuments(saved.map(mapDocument));return;}}catch{}}
+    fetch(`${API_URL}/documents`).then(async response=>{
+      if(!response.ok)throw new Error('Knowledge service unavailable');
+      const data=await response.json() as {documents?:ApiDocument[];sources?:CorpusSource[]};
+      if(cancelled)return;
+      if(DEMO_MODE){const items=data.sources??[];setSources(items);setDocuments(items.map(mapDocument));}else setDocuments((data.documents??[]).map(mapDocument));
+    }).catch(()=>{if(!cancelled)setDocumentError('The knowledge service is unavailable. Please try again shortly.');});
+    return()=>{cancelled=true};
+  },[]);
 
   async function handleQuery(event?: FormEvent<HTMLFormElement>, suggestedQuery?: string) {
     event?.preventDefault();
     const nextQuery = (suggestedQuery ?? query).trim();
     if (!nextQuery || isQuerying) return;
+    if(DEMO_MODE&&!sources.length){setQueryError("Add a source or restore the sample corpus before searching.");return;}
 
     setQuery(nextQuery);
     setActiveQuery(nextQuery);
@@ -223,7 +226,7 @@ export default function Home() {
       const response = await fetch(`${API_URL}/query`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: nextQuery }),
+        body: JSON.stringify({query:nextQuery,...(DEMO_MODE?{documents:sources.map(source=>({filename:source.filename,text:source.text}))}:{})}),
       });
       if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
       const data = (await response.json()) as {
@@ -257,7 +260,7 @@ export default function Home() {
         })),
       });
     } catch {
-      setQueryError(`Couldn’t reach the knowledge service at ${API_URL}. Check that the API is running and try again.`);
+      setQueryError("The knowledge service could not complete this search. Please try again shortly.");
     } finally {
       setIsQuerying(false);
     }
@@ -277,14 +280,24 @@ export default function Home() {
     ]);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(`${API_URL}/documents`, { method: "POST", body: formData });
-      if (!response.ok) throw new Error("Upload failed");
-      await refreshDocuments();
-    } catch {
+      if(DEMO_MODE){
+        if(!/\.(txt|md|markdown)$/i.test(file.name))throw new Error('Use a TXT or Markdown file.');
+        if(file.size>64*1024)throw new Error('Each source must be at most 64 KiB.');
+        if(sources.length>=10)throw new Error('Remove a source before adding more than 10.');
+        if(sources.reduce((sum,source)=>sum+source.size_bytes,0)+file.size>200*1024)throw new Error('Combined corpus must be at most 200 KiB.');
+        const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+        const response=await fetch(`${API_URL}/documents`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:file.name,text})});
+        if(!response.ok)throw new Error('The document could not be indexed.');
+        const source=await response.json() as CorpusSource;
+        applySources([...sources.filter(item=>item.document_id!==source.document_id),source]);
+      }else{
+        const formData=new FormData();formData.append('file',file);
+        const response=await fetch(`${API_URL}/documents`,{method:'POST',body:formData});
+        if(!response.ok)throw new Error('Upload failed');await refreshDocuments();
+      }
+    } catch(error) {
       setDocuments((current) => current.filter((document) => document.id !== temporaryId));
-      setUploadError(`We couldn’t upload ${file.name}. Make sure the document service is available and try again.`);
+      setUploadError(error instanceof Error?error.message:"Could not index this document.");
     } finally {
       setUploading(false);
     }
@@ -299,54 +312,54 @@ export default function Home() {
         </div>
         <div className="workspace-switcher">
           <div className="workspace-avatar">AC</div>
-          <div><strong>Acme Corp</strong><span>Enterprise workspace</span></div>
+          <div><strong>Demo workspace</strong><span>Browser-owned corpus</span></div>
           <Icon name="chevron-down" size={15} />
         </div>
         <nav className="primary-nav" aria-label="Primary navigation">
           <span className="nav-label">Workspace</span>
           <a className="nav-item active" href="#ask"><Icon name="message" size={18} />Ask knowledge <span className="nav-shortcut">⌘ K</span></a>
           <a className="nav-item" href="#documents"><Icon name="folder" size={18} />Documents <span className="nav-count">{documents.length}</span></a>
-          <a className="nav-item" href="#activity"><Icon name="activity" size={18} />Activity</a>
+          <a className="nav-item" href="https://github.com/sidg2hp/enterprise-knowledge"><Icon name="activity" size={18} />Source code</a>
           <span className="nav-label nav-label-spaced">Manage</span>
-          <a className="nav-item" href="#team"><Icon name="grid" size={18} />Team & access</a>
-          <a className="nav-item" href="#settings"><Icon name="shield" size={18} />Workspace settings</a>
+          <a className="nav-item" href="https://sidg.dev"><Icon name="grid" size={18} />Portfolio</a>
+          <a className="nav-item" href="#documents"><Icon name="shield" size={18} />Local sources</a>
         </nav>
         <div className="sidebar-footer">
-          <div className="usage-card"><div className="usage-heading"><span>Knowledge usage</span><Icon name="more" size={16} /></div><strong>{documents.length * 2.1 + 1.6 > 10 ? "10.0" : (documents.length * 2.1 + 1.6).toFixed(1)} GB</strong><span className="usage-muted">of 25 GB used</span><div className="usage-bar"><span style={{ width: `${Math.min(100, documents.length * 8 + 12)}%` }} /></div><span className="usage-muted">Resets on Jan 01, 2025</span></div>
-          <div className="profile"><div className="profile-avatar">JD</div><div><strong>Jordan Davis</strong><span>Admin</span></div><Icon name="more" size={17} /></div>
+          <div className="usage-card"><div className="usage-heading"><span>Demo corpus</span><Icon name="file-text" size={16}/></div><strong>{formatFileSize(sources.reduce((sum,item)=>sum+item.size_bytes,0))}</strong><span className="usage-muted">{sources.length} / 10 sources · 200 KiB limit</span><p className="usage-muted">Stored in this browser. Sent for each query; no shared server index.</p><button className="secondary-button" onClick={()=>void refreshDocuments().catch(()=>setDocumentError('Could not restore sample sources.'))}>Restore sample corpus</button></div>
+          <div className="profile"><div className="profile-avatar">YOU</div><div><strong>Guest visitor</strong><span>Personal browser</span></div><Icon name="more" size={17} /></div>
         </div>
       </aside>
 
       <section className="main-content">
         <header className="topbar">
           <div className="breadcrumb"><span>Workspace</span><Icon name="chevron-right" size={14} /><strong>Ask knowledge</strong></div>
-          <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Search"><Icon name="search" size={18} /></button><button className="help-button" type="button"><Icon name="info" size={16} />Help center</button><div className="topbar-avatar">JD</div></div>
+          <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Search"><Icon name="search" size={18} /></button><button className="help-button" type="button"><Icon name="info" size={16} />Help center</button><div className="topbar-avatar">YOU</div></div>
         </header>
 
         <div className="content-grid">
           <section className="knowledge-column" id="ask">
-             <div className="page-heading"><div><p className="eyebrow"><span className="live-dot" />Knowledge assistant</p><h1>Find the signal in your knowledge.</h1><p className="heading-copy">Ask questions about your company’s documents and inspect the evidence behind each result.</p></div><div className="secure-note"><Icon name="shield" size={16} /><span>Private to your workspace</span></div></div>
+             <div className="page-heading"><div><p className="eyebrow"><span className="live-dot" />Knowledge assistant</p><h1>Find the signal in your knowledge.</h1><p className="heading-copy">Explore fictional sample documents or add your own text. This demo uses real BM25 and GraphRAG retrieval with extractive, cited answers.</p></div><div className="secure-note"><Icon name="shield" size={16} /><span>Browser-local workspace</span></div></div>
 
             <div className={`answer-panel ${message ? "has-answer" : ""}`}>
               {!message && !isQuerying && !queryError && <div className="welcome-state"><div className="welcome-icon"><Icon name="sparkles" size={22} /></div><h2>What would you like to know?</h2><p>Search across your indexed documents to get a grounded answer with clear sources.</p><div className="suggestion-list">{suggestedQuestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => void handleQuery(undefined, suggestion)}><span>{suggestion}</span><Icon name="arrow-up" size={15} /></button>)}</div></div>}
               {isQuerying && <div className="loading-state"><div className="loading-orb"><span /><span /><span /></div><h2>Searching your knowledge...</h2><p>Retrieving the most relevant passages and checking their sources.</p><div className="loading-lines"><span /><span /><span /></div></div>}
               {queryError && !isQuerying && <div className="error-state"><div className="error-icon"><Icon name="info" size={21} /></div><h2>We couldn’t complete that search.</h2><p>{queryError}</p><button className="secondary-button" type="button" onClick={() => void handleQuery(undefined, activeQuery)}>Try again <Icon name="arrow-up" size={15} /></button></div>}
-               {message && !isQuerying && <div className="answer-content"><div className="question-row"><div className="question-avatar">JD</div><div><span className="answer-label">Your question</span><p>{message.question}</p></div></div><div className="assistant-row"><div className="assistant-avatar"><Icon name="sparkles" size={16} /></div><div className="assistant-copy"><div className="answer-meta"><span>Answer</span>{message.domain && <span className="domain-chip">{message.domain}</span>}<span className="signal-chip">{message.generationMode}</span><span className="signal-chip">{message.retrievalMode}</span><span className="answer-time">Just now</span></div><p className="answer-text">{message.answer}</p>{message.abstained && <div className="no-sources"><Icon name="info" size={15} /> No indexed passage matched this question, so the assistant abstained.</div>}{message.sources.length > 0 && <div className="sources-section"><div className="sources-heading"><span>Evidence passages</span><span>{message.sources.length} result{message.sources.length === 1 ? "" : "s"}{message.groundedness !== undefined ? ` · ${Math.round(message.groundedness * 100)}% grounded` : ""}{message.citationValidity !== undefined ? ` · ${Math.round(message.citationValidity * 100)}% cited` : ""}</span></div><div className="source-list">{message.sources.map((source) => <SourceCard key={source.id} source={source} />)}</div></div>}</div></div></div>}
+               {message && !isQuerying && <div className="answer-content"><div className="question-row"><div className="question-avatar">YOU</div><div><span className="answer-label">Your question</span><p>{message.question}</p></div></div><div className="assistant-row"><div className="assistant-avatar"><Icon name="sparkles" size={16} /></div><div className="assistant-copy"><div className="answer-meta"><span>Answer</span>{message.domain && <span className="domain-chip">{message.domain}</span>}<span className="signal-chip">{message.generationMode}</span><span className="signal-chip">{message.retrievalMode}</span><span className="answer-time">Just now</span></div><p className="answer-text">{message.answer}</p>{message.abstained && <div className="no-sources"><Icon name="info" size={15} /> No indexed passage matched this question, so the assistant abstained.</div>}{message.sources.length > 0 && <div className="sources-section"><div className="sources-heading"><span>Evidence passages</span><span>{message.sources.length} result{message.sources.length === 1 ? "" : "s"}{message.groundedness !== undefined ? ` · ${Math.round(message.groundedness * 100)}% grounded` : ""}{message.citationValidity !== undefined ? ` · ${Math.round(message.citationValidity * 100)}% cited` : ""}</span></div><div className="source-list">{message.sources.map((source) => <SourceCard key={source.id} source={source} />)}</div></div>}</div></div></div>}
             </div>
 
-             <form className="composer" onSubmit={handleQuery}><div className="composer-top"><textarea value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ask a question about your knowledge base..." rows={2} aria-label="Ask a question" /><button className="send-button" type="submit" disabled={!query.trim() || isQuerying} aria-label="Send question"><Icon name="arrow-up" size={18} /></button></div><div className="composer-bottom"><div className="composer-hint"><Icon name="sparkles" size={14} /> Answers are assembled from indexed evidence</div><span className="keyboard-hint">Press <kbd>⌘</kbd><kbd>↵</kbd> to send</span></div></form>
+             <form className="composer" onSubmit={handleQuery}><div className="composer-top"><textarea value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={event=>{if((event.metaKey||event.ctrlKey)&&event.key==="Enter"){event.preventDefault();void handleQuery();}}} placeholder="Ask a question about your knowledge base..." rows={2} aria-label="Ask a question" /><button className="send-button" type="submit" disabled={!query.trim() || isQuerying} aria-label="Send question"><Icon name="arrow-up" size={18} /></button></div><div className="composer-bottom"><div className="composer-hint"><Icon name="sparkles" size={14} /> Answers are assembled from indexed evidence</div><span className="keyboard-hint">Press <kbd>⌘</kbd><kbd>↵</kbd> to send</span></div></form>
             <p className="disclaimer"><Icon name="info" size={13} /> AI-generated answers may be incomplete. Always verify important information in the source document.</p>
           </section>
 
           <aside className="documents-column" id="documents">
             <div className="panel-heading"><div><h2>Knowledge base</h2><p>{readyCount} ready to answer questions</p></div><button className="add-button" type="button" onClick={() => fileInputRef.current?.click()}><Icon name="plus" size={16} />Add files</button></div>
-             <div className="upload-panel" onClick={() => fileInputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") fileInputRef.current?.click(); }}><div className="upload-icon"><Icon name="cloud-upload" size={20} /></div><div><strong>{uploading ? "Uploading document..." : "Add a source document"}</strong><p>TXT, MD, or Markdown up to 5 MB</p></div><Icon name="chevron-right" size={17} /></div>
+             <div className="upload-panel" onClick={() => fileInputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") fileInputRef.current?.click(); }}><div className="upload-icon"><Icon name="cloud-upload" size={20} /></div><div><strong>{uploading ? "Uploading document..." : "Add a source document"}</strong><p>TXT or Markdown · 64 KiB each · up to 10 sources</p></div><Icon name="chevron-right" size={17} /></div>
              <input ref={fileInputRef} type="file" accept=".txt,.md,.markdown" onChange={(event) => void handleFiles(event)} hidden />
              {uploadError && <div className="inline-error"><Icon name="info" size={15} /><span>{uploadError}</span><button type="button" onClick={() => setUploadError("")} aria-label="Dismiss upload error"><Icon name="x" size={14} /></button></div>}
              {documentError && <div className="inline-error"><Icon name="info" size={15} /><span>{documentError}</span><button type="button" onClick={() => { setDocumentError(""); void refreshDocuments().catch(() => setDocumentError("The knowledge base is still unavailable.")); }} aria-label="Retry loading documents"><Icon name="clock" size={14} /></button></div>}
             <div className="document-toolbar"><div className="doc-title"><span>Documents</span><span className="doc-count">{documents.length}</span></div><div className="doc-tools"><label className="search-field"><Icon name="search" size={15} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter" aria-label="Filter documents" /></label><button className="icon-button small" type="button" aria-label="Document options"><Icon name="more" size={16} /></button></div></div>
-             <div className="document-list">{filteredDocuments.length === 0 ? <div className="empty-documents"><div className="empty-icon"><Icon name="folder" size={20} /></div><strong>No documents found</strong><p>{documents.length === 0 ? "Upload a file to start building your knowledge base." : "Try a different search term."}</p>{documents.length === 0 && <button type="button" onClick={() => fileInputRef.current?.click()}>Upload your first file <Icon name="arrow-up" size={14} /></button>}</div> : filteredDocuments.map((document) => <div className="document-row" key={document.id}><div className={`document-icon ${document.type.toLowerCase()}`}><Icon name="file-text" size={17} /></div><div className="document-details"><strong title={document.name}>{document.name}</strong><span>{document.type} · {document.size} · {document.updated}</span></div><StatusBadge status={document.status} /><button type="button" className="row-more" aria-label={`Options for ${document.name}`}><Icon name="more" size={16} /></button></div>)}</div>
-            <button className="view-all" type="button">View all documents <Icon name="chevron-right" size={15} /></button>
+             <div className="document-list">{filteredDocuments.length === 0 ? <div className="empty-documents"><div className="empty-icon"><Icon name="folder" size={20} /></div><strong>No documents found</strong><p>{documents.length === 0 ? "Upload a file to start building your knowledge base." : "Try a different search term."}</p>{documents.length === 0 && <button type="button" onClick={() => fileInputRef.current?.click()}>Upload your first file <Icon name="arrow-up" size={14} /></button>}</div> : filteredDocuments.map((document) => <div className="document-row" key={document.id}><div className={`document-icon ${document.type.toLowerCase()}`}><Icon name="file-text" size={17} /></div><div className="document-details"><strong title={document.name}>{document.name}</strong><span>{document.type} · {document.size} · {document.updated}</span></div><StatusBadge status={document.status} /><button type="button" className="row-more" aria-label={`Remove ${document.name}`} onClick={()=>applySources(sources.filter(source=>source.document_id!==document.id))}><Icon name="trash" size={16} /></button></div>)}</div>
+            <button className="view-all" type="button" onClick={()=>setFilter("")}>View all documents <Icon name="chevron-right" size={15} /></button>
             <div className="index-status"><div className="index-status-icon"><Icon name="check" size={16} /></div><div><strong>Index is up to date</strong><p>Last synced just now</p></div><button type="button" aria-label="Index status information"><Icon name="info" size={15} /></button></div>
           </aside>
         </div>

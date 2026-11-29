@@ -1,0 +1,7 @@
+[project]
+name = "knowwise-demo-api"
+version = "0.3.0"
+requires-python = ">=3.12,<3.15"
+dependencies = ["fastapi==0.135.2", "httpx==0.28.1", "langgraph==1.1.3", "pydantic==2.12.5"]
+[tool.vercel]
+entrypoint = "deployment:app"

@@ -1,0 +1,17 @@
+# Public demo
+
+Production: https://knowwise-sidg.vercel.app
+
+Vercel Services routes `/api/*` to `backend/deployment.py`, and the remaining requests to the Next.js frontend. This free demo uses the actual LangGraph workflow, BM25, local GraphRAG and extractive answers. It does not require an LLM key, hosted vector database, Neo4j or Ollama. Hobby usage quotas apply.
+
+Visitors begin with clearly fictional sample documents. TXT/Markdown uploads are stored in that visitor's browser localStorage and sent with each query. Each request creates its own temporary document store, which is discarded afterward. There is no shared mutable public corpus. This is a bounded demo, not an authenticated enterprise workspace. Limits: 10 sources, 64 KiB per source, 200 KiB combined corpus.
+
+The original persistent FastAPI entrypoint remains available for local/server deployments. The frontend uses same-origin `/api` by default; `NEXT_PUBLIC_API_URL` selects an external persistent backend when needed.
+
+## Verification
+
+- `cd frontend && npm ci && npm run build`
+- With backend runtime and test dependencies installed: `python -m pytest -q backend` (27 tests, including concurrent request isolation).
+- `GET /api/documents` returns the sample corpus. `POST /api/query` accepts `{ "query": "...", "documents": [{ "filename": "policy.md", "text": "..." }] }` and returns cited evidence, abstention and evaluation metadata.
+
+GitHub pushes to the production branch deploy through the connected Vercel project `knowwise-sidg`. Manual deployment: `npx vercel --prod --yes --project knowwise-sidg`.

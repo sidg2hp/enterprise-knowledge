@@ -118,6 +118,7 @@ _DOMAIN_PROFILES: dict[str, dict[str, str]] = {
 
 class GraphState(TypedDict, total=False):
     query: str
+    document_store: Any
     domain: str
     domain_metadata: dict[str, Any]
     agent_metadata: dict[str, Any]
@@ -219,7 +220,7 @@ def _route_domain(state: GraphState) -> str:
 def graph_context_retriever(state: GraphState) -> dict[str, Any]:
     """Retrieve local graph context and optionally augment it with Neo4j rows."""
 
-    store = get_document_store()
+    store = state.get("document_store") or get_document_store()
     local_context: list[dict[str, Any]] = []
     try:
         local_context = store.graph_search(state.get("query", ""))
@@ -255,7 +256,7 @@ def graph_context_retriever(state: GraphState) -> dict[str, Any]:
 def real_retriever(state: GraphState) -> dict[str, Any]:
     """Fuse lexical evidence with citation-linked GraphRAG context."""
 
-    store = get_document_store()
+    store = state.get("document_store") or get_document_store()
     lexical = store.search(state.get("query", ""))
     graph_context = state.get("graph_context", [])
     by_citation = {item["citation"]: dict(item) for item in lexical if item.get("citation")}
