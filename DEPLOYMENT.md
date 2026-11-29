@@ -18,3 +18,4 @@ GitHub pushes to the production branch deploy through the connected Vercel proje
 ## Interface
 
 The research-desk interface keeps the composer and source library together. Inline citations open the original document in a reader, with evidence passages displayed below each answer. Source previews, file filtering, upload/removal, copying answers and restoring samples are functional. Cmd/Ctrl+K focuses the composer; Cmd/Ctrl+Enter submits a question. Native dialogs support Escape and focus return. The layout adapts to narrow screens and respects reduced motion.
+The brutalist evidence-board art direction replaces the sidebar with a masthead and makes documents into working slips. Board/index mode changes source browsing; Print brief provides a dedicated paper layout that omits navigation and input controls.

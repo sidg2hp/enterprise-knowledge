@@ -225,6 +225,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 }
 
 export default function Home() {
+  const [boardView, setBoardView] = useState(true);
   const [sources, setSources] = useState<CorpusSource[]>([]);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [query, setQuery] = useState("");
@@ -532,8 +533,8 @@ export default function Home() {
     <div className="kw-app">
       <aside className="kw-sidebar">
         <a className="kw-brand" href="/">
-          k<span className="kw-brand-dot">.</span>
-          <span>knowwise</span>
+          KNOW<span>WISE</span>
+          <b aria-hidden="true">*</b>
         </a>
         <div className="kw-workspace-label">
           <span className="kw-avatar">S</span>
@@ -619,17 +620,17 @@ export default function Home() {
             <div>
               <span className="kw-eyebrow">YOUR KNOWLEDGE, CONNECTED.</span>
               <h1>
-                Your sources.
+                NO SOURCE.
                 <br />
-                <em>Clearer answers.</em>
+                <em>NO STORY.</em>
               </h1>
             </div>
             <p>
-              Ask a question. Follow the citations.
+              A working board for your documents.
               <br />
-              Keep your documents and the evidence
+              Make a claim. Pull the thread.
               <br />
-              on the same page.
+              Open the evidence.
             </p>
           </section>
           {showAbout && (
@@ -724,14 +725,22 @@ export default function Home() {
                       <span className="kw-eyebrow">
                         A LITTLE CONTEXT GOES A LONG WAY
                       </span>
-                      <span>{sources.length} DOCUMENTS</span>
+                      <button
+                        className="board-view-toggle"
+                        aria-pressed={boardView}
+                        onClick={() => setBoardView(!boardView)}
+                      >
+                        {boardView ? "VIEW: BOARD" : "VIEW: INDEX"}
+                      </button>
                     </div>
                     <h2>Start with what you know.</h2>
                     <p>
                       We’ve left a few fictional notes on your desk. Open one,
                       or bring a document of your own.
                     </p>
-                    <div className="kw-paper-stack">
+                    <div
+                      className={`kw-paper-stack ${boardView ? "is-board" : "is-index"}`}
+                    >
                       {sources.slice(0, 3).map((source, index) => (
                         <button
                           key={source.document_id}
@@ -838,6 +847,12 @@ export default function Home() {
                     <span>
                       Extractive answer · {message.retrievalMode} retrieval
                     </span>
+                    <button
+                      className="board-print"
+                      onClick={() => window.print()}
+                    >
+                      Print brief
+                    </button>
                     <button
                       onClick={() => {
                         void navigator.clipboard
