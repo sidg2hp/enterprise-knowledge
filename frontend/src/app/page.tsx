@@ -487,8 +487,11 @@ export default function Home() {
     }
   }
 
-  function openSource(filename: string) {
-    const source = sources.find((item) => item.filename === filename);
+  function openSource(filename: string, citation?: string) {
+    const documentId = citation?.split("#")[0];
+    const source = sources.find((item) =>
+      documentId ? item.document_id === documentId : item.filename === filename,
+    );
     if (source) setReader(source);
   }
   function answerParts() {
@@ -510,7 +513,12 @@ export default function Home() {
           <button
             className="citation-ref"
             key={index}
-            onClick={() => openSource(message.sources[sourceIndex].title)}
+            onClick={() =>
+              openSource(
+                message.sources[sourceIndex].title,
+                message.sources[sourceIndex].citation,
+              )
+            }
             aria-label={`Open citation ${sourceIndex + 1}: ${message.sources[sourceIndex].title}`}
           >
             {sourceIndex + 1}
@@ -806,7 +814,9 @@ export default function Home() {
                     {message.sources.map((source, index) => (
                       <button
                         key={source.id}
-                        onClick={() => openSource(source.title)}
+                        onClick={() =>
+                          openSource(source.title, source.citation)
+                        }
                       >
                         <span className="kw-citation-number">{index + 1}</span>
                         <div>
@@ -879,7 +889,7 @@ export default function Home() {
                 {filteredDocuments.map((document) => (
                   <div className="kw-document" key={document.id}>
                     <button
-                      onClick={() => openSource(document.name)}
+                      onClick={() => openSource(document.name, document.id)}
                       aria-label={`Open ${document.name}`}
                     >
                       <span
