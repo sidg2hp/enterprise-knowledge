@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  ChangeEvent,
-  FormEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 
 type IconName =
   | "activity"
@@ -114,60 +108,120 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   };
 
   const paths: Record<IconName, React.ReactNode> = {
-    activity: <><path d="M3 12h4l2.3-7 4.4 14 2.3-7H21" /></>,
-    "arrow-up": <><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></>,
-    book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 5.5v16" /><path d="M8 7h8M8 11h7" /></>,
+    activity: (
+      <>
+        <path d="M3 12h4l2.3-7 4.4 14 2.3-7H21" />
+      </>
+    ),
+    "arrow-up": (
+      <>
+        <path d="m5 12 7-7 7 7" />
+        <path d="M12 19V5" />
+      </>
+    ),
+    book: (
+      <>
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" />
+        <path d="M4 5.5v16" />
+        <path d="M8 7h8M8 11h7" />
+      </>
+    ),
     check: <path d="m5 12 4 4L19 6" />,
     "chevron-down": <path d="m6 9 6 6 6-6" />,
     "chevron-right": <path d="m9 18 6-6-6-6" />,
-    clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3 2" /></>,
-    "cloud-upload": <><path d="M16 16l-4-4-4 4" /><path d="M12 12v9" /><path d="M20.4 17.5A4.5 4.5 0 0 0 19 9h-1.2A6 6 0 0 0 6 10.5 3.5 3.5 0 0 0 6.5 17" /></>,
-    file: <><path d="M14 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.5z" /><path d="M14 2.5V8h5" /></>,
-    "file-text": <><path d="M14 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.5z" /><path d="M14 2.5V8h5M8 12h8M8 16h6" /></>,
-    folder: <><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h5l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-14A1.5 1.5 0 0 1 4 17.5z" /></>,
-    grid: <><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></>,
-    info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></>,
-    message: <><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.3 8.3 0 0 1-3.7-.9L4 20l1.8-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" /></>,
-    more: <><circle cx="5" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1" fill="currentColor" stroke="none" /></>,
-    plus: <><path d="M12 5v14M5 12h14" /></>,
-    search: <><circle cx="10.8" cy="10.8" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
-    shield: <><path d="M12 3 19 6v5.7c0 4.3-2.8 7.5-7 9.3-4.2-1.8-7-5-7-9.3V6z" /><path d="m9 12 2 2 4-4" /></>,
-    sparkles: <><path d="m12 3-1.2 4.1L7 8.5l3.8 1.4L12 14l1.2-4.1L17 8.5l-3.8-1.4z" /><path d="m19 14-.6 2.4L16 17l2.4.6L19 20l.6-2.4L22 17l-2.4-.6z" /></>,
-    trash: <><path d="M4 7h16M10 11v5M14 11v5" /><path d="m6 7 .7 13h10.6L18 7M9 7l.7-3h4.6l.7 3" /></>,
-    x: <><path d="m6 6 12 12M18 6 6 18" /></>,
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    "cloud-upload": (
+      <>
+        <path d="M16 16l-4-4-4 4" />
+        <path d="M12 12v9" />
+        <path d="M20.4 17.5A4.5 4.5 0 0 0 19 9h-1.2A6 6 0 0 0 6 10.5 3.5 3.5 0 0 0 6.5 17" />
+      </>
+    ),
+    file: (
+      <>
+        <path d="M14 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.5z" />
+        <path d="M14 2.5V8h5" />
+      </>
+    ),
+    "file-text": (
+      <>
+        <path d="M14 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.5z" />
+        <path d="M14 2.5V8h5M8 12h8M8 16h6" />
+      </>
+    ),
+    folder: (
+      <>
+        <path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h5l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-14A1.5 1.5 0 0 1 4 17.5z" />
+      </>
+    ),
+    grid: (
+      <>
+        <rect x="4" y="4" width="6" height="6" rx="1" />
+        <rect x="14" y="4" width="6" height="6" rx="1" />
+        <rect x="4" y="14" width="6" height="6" rx="1" />
+        <rect x="14" y="14" width="6" height="6" rx="1" />
+      </>
+    ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 11v5M12 8h.01" />
+      </>
+    ),
+    message: (
+      <>
+        <path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.3 8.3 0 0 1-3.7-.9L4 20l1.8-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" />
+      </>
+    ),
+    more: (
+      <>
+        <circle cx="5" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="19" cy="12" r="1" fill="currentColor" stroke="none" />
+      </>
+    ),
+    plus: (
+      <>
+        <path d="M12 5v14M5 12h14" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="10.8" cy="10.8" r="6.5" />
+        <path d="m16 16 4.5 4.5" />
+      </>
+    ),
+    shield: (
+      <>
+        <path d="M12 3 19 6v5.7c0 4.3-2.8 7.5-7 9.3-4.2-1.8-7-5-7-9.3V6z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+    sparkles: (
+      <>
+        <path d="m12 3-1.2 4.1L7 8.5l3.8 1.4L12 14l1.2-4.1L17 8.5l-3.8-1.4z" />
+        <path d="m19 14-.6 2.4L16 17l2.4.6L19 20l.6-2.4L22 17l-2.4-.6z" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M4 7h16M10 11v5M14 11v5" />
+        <path d="m6 7 .7 13h10.6L18 7M9 7l.7-3h4.6l.7 3" />
+      </>
+    ),
+    x: (
+      <>
+        <path d="m6 6 12 12M18 6 6 18" />
+      </>
+    ),
   };
 
   return <svg {...common}>{paths[name]}</svg>;
-}
-
-function StatusBadge({ status }: { status: DocumentStatus }) {
-  const statusClass = status === "Ready" ? "ready" : status === "Processing" ? "processing" : "review";
-  return (
-    <span className={`status-badge ${statusClass}`}>
-      {status === "Ready" ? <Icon name="check" size={12} /> : status === "Processing" ? <Icon name="clock" size={12} /> : <Icon name="info" size={12} />}
-      {status}
-    </span>
-  );
-}
-
-function SourceCard({ source }: { source: Source }) {
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <article className="source-card">
-      <div className="source-icon"><Icon name="file-text" size={16} /></div>
-      <div className="source-copy">
-        <div className="source-title-row">
-          <h4>{source.title}</h4>
-          <span title="Raw retrieval score; not a probability">Score {source.score.toFixed(2)}</span>
-        </div>
-        <p>{source.detail} · {source.citation}</p>
-        {expanded && <blockquote className="source-snippet">“{source.snippet}”</blockquote>}
-        <button className="source-link" type="button" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? "Hide passage" : "View passage"} <Icon name="chevron-right" size={13} />
-        </button>
-      </div>
-    </article>
-  );
 }
 
 export default function Home() {
@@ -184,37 +238,112 @@ export default function Home() {
   const [filter, setFilter] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const readyCount = documents.filter((document) => document.status === "Ready").length;
-  const filteredDocuments = documents.filter((document) => document.name.toLowerCase().includes(filter.toLowerCase()));
+  const [reader, setReader] = useState<CorpusSource | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const readerRef = useRef<HTMLDialogElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (reader) readerRef.current?.showModal();
+    else readerRef.current?.close();
+  }, [reader]);
+  useEffect(() => {
+    const focus = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        composerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focus);
+    return () => window.removeEventListener("keydown", focus);
+  }, []);
+
+  const readyCount = documents.filter(
+    (document) => document.status === "Ready",
+  ).length;
+  const filteredDocuments = documents.filter((document) =>
+    document.name.toLowerCase().includes(filter.toLowerCase()),
+  );
 
   function applySources(items: CorpusSource[]) {
-    setSources(items); setDocuments(items.map(mapDocument));
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(items)); } catch { /* Remain usable if storage is unavailable. */ }
+    setSources(items);
+    setDocuments(items.map(mapDocument));
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(items));
+    } catch {
+      /* Remain usable if storage is unavailable. */
+    }
     setDocumentError("");
   }
   async function refreshDocuments() {
-    const response=await fetch(`${API_URL}/documents`);
-    if(!response.ok)throw new Error('Knowledge service unavailable');
-    const data=await response.json() as {documents?:ApiDocument[];sources?:CorpusSource[]};
-    if(DEMO_MODE)applySources(data.sources??[]);else setDocuments((data.documents??[]).map(mapDocument));
+    const response = await fetch(`${API_URL}/documents`);
+    if (!response.ok) throw new Error("Knowledge service unavailable");
+    const data = (await response.json()) as {
+      documents?: ApiDocument[];
+      sources?: CorpusSource[];
+    };
+    if (DEMO_MODE) applySources(data.sources ?? []);
+    else setDocuments((data.documents ?? []).map(mapDocument));
   }
-  useEffect(()=>{
-    let cancelled=false;
-    if(DEMO_MODE){try{const saved=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(Array.isArray(saved)&&saved.length<=10&&saved.every(item=>typeof item.filename==='string'&&typeof item.text==='string'&&typeof item.document_id==='string')){setSources(saved);setDocuments(saved.map(mapDocument));return;}}catch{}}
-    fetch(`${API_URL}/documents`).then(async response=>{
-      if(!response.ok)throw new Error('Knowledge service unavailable');
-      const data=await response.json() as {documents?:ApiDocument[];sources?:CorpusSource[]};
-      if(cancelled)return;
-      if(DEMO_MODE){const items=data.sources??[];setSources(items);setDocuments(items.map(mapDocument));}else setDocuments((data.documents??[]).map(mapDocument));
-    }).catch(()=>{if(!cancelled)setDocumentError('The knowledge service is unavailable. Please try again shortly.');});
-    return()=>{cancelled=true};
-  },[]);
+  useEffect(() => {
+    let cancelled = false;
+    if (DEMO_MODE) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+        if (
+          Array.isArray(saved) &&
+          saved.length <= 10 &&
+          saved.every(
+            (item) =>
+              typeof item.filename === "string" &&
+              typeof item.text === "string" &&
+              typeof item.document_id === "string",
+          )
+        ) {
+          setSources(saved);
+          setDocuments(saved.map(mapDocument));
+          return;
+        }
+      } catch {}
+    }
+    fetch(`${API_URL}/documents`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Knowledge service unavailable");
+        const data = (await response.json()) as {
+          documents?: ApiDocument[];
+          sources?: CorpusSource[];
+        };
+        if (cancelled) return;
+        if (DEMO_MODE) {
+          const items = data.sources ?? [];
+          setSources(items);
+          setDocuments(items.map(mapDocument));
+        } else setDocuments((data.documents ?? []).map(mapDocument));
+      })
+      .catch(() => {
+        if (!cancelled)
+          setDocumentError(
+            "The knowledge service is unavailable. Please try again shortly.",
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  async function handleQuery(event?: FormEvent<HTMLFormElement>, suggestedQuery?: string) {
+  async function handleQuery(
+    event?: FormEvent<HTMLFormElement>,
+    suggestedQuery?: string,
+  ) {
     event?.preventDefault();
     const nextQuery = (suggestedQuery ?? query).trim();
     if (!nextQuery || isQuerying) return;
-    if(DEMO_MODE&&!sources.length){setQueryError("Add a source or restore the sample corpus before searching.");return;}
+    if (DEMO_MODE && !sources.length) {
+      setQueryError(
+        "Add a source or restore the sample corpus before searching.",
+      );
+      return;
+    }
 
     setQuery(nextQuery);
     setActiveQuery(nextQuery);
@@ -226,14 +355,31 @@ export default function Home() {
       const response = await fetch(`${API_URL}/query`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({query:nextQuery,...(DEMO_MODE?{documents:sources.map(source=>({filename:source.filename,text:source.text}))}:{})}),
+        body: JSON.stringify({
+          query: nextQuery,
+          ...(DEMO_MODE
+            ? {
+                documents: sources.map((source) => ({
+                  filename: source.filename,
+                  text: source.text,
+                })),
+              }
+            : {}),
+        }),
       });
-      if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+      if (!response.ok)
+        throw new Error(`Request failed with status ${response.status}`);
       const data = (await response.json()) as {
         response?: string;
         domain?: string;
         citations?: string[];
-        evidence?: Array<{ citation: string; filename: string; text: string; score: number; chunk_index: number }>;
+        evidence?: Array<{
+          citation: string;
+          filename: string;
+          text: string;
+          score: number;
+          chunk_index: number;
+        }>;
         abstained?: boolean;
         generation_mode?: string;
         retrieval?: { mode?: string };
@@ -242,7 +388,8 @@ export default function Home() {
       const citations = Array.isArray(data.citations) ? data.citations : [];
       setMessage({
         question: nextQuery,
-        answer: data.response || "I found no answer in the connected knowledge base.",
+        answer:
+          data.response || "I found no answer in the connected knowledge base.",
         domain: data.domain,
         citations,
         abstained: data.abstained ?? citations.length === 0,
@@ -260,7 +407,9 @@ export default function Home() {
         })),
       });
     } catch {
-      setQueryError("The knowledge service could not complete this search. Please try again shortly.");
+      setQueryError(
+        "The knowledge service could not complete this search. Please try again shortly.",
+      );
     } finally {
       setIsQuerying(false);
     }
@@ -275,95 +424,627 @@ export default function Home() {
     setUploadError("");
     const temporaryId = `${file.name}-${file.lastModified}`;
     setDocuments((current) => [
-      { id: temporaryId, name: file.name, type: file.name.split(".").pop()?.toUpperCase() || "FILE", size: formatFileSize(file.size), updated: "Uploading now", status: "Processing" },
+      {
+        id: temporaryId,
+        name: file.name,
+        type: file.name.split(".").pop()?.toUpperCase() || "FILE",
+        size: formatFileSize(file.size),
+        updated: "Uploading now",
+        status: "Processing",
+      },
       ...current,
     ]);
 
     try {
-      if(DEMO_MODE){
-        if(!/\.(txt|md|markdown)$/i.test(file.name))throw new Error('Use a TXT or Markdown file.');
-        if(file.size>64*1024)throw new Error('Each source must be at most 64 KiB.');
-        if(sources.length>=10)throw new Error('Remove a source before adding more than 10.');
-        if(sources.reduce((sum,source)=>sum+source.size_bytes,0)+file.size>200*1024)throw new Error('Combined corpus must be at most 200 KiB.');
-        const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-        const response=await fetch(`${API_URL}/documents`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:file.name,text})});
-        if(!response.ok)throw new Error('The document could not be indexed.');
-        const source=await response.json() as CorpusSource;
-        applySources([...sources.filter(item=>item.document_id!==source.document_id),source]);
-      }else{
-        const formData=new FormData();formData.append('file',file);
-        const response=await fetch(`${API_URL}/documents`,{method:'POST',body:formData});
-        if(!response.ok)throw new Error('Upload failed');await refreshDocuments();
+      if (DEMO_MODE) {
+        if (!/\.(txt|md|markdown)$/i.test(file.name))
+          throw new Error("Use a TXT or Markdown file.");
+        if (file.size > 64 * 1024)
+          throw new Error("Each source must be at most 64 KiB.");
+        if (sources.length >= 10)
+          throw new Error("Remove a source before adding more than 10.");
+        if (
+          sources.reduce((sum, source) => sum + source.size_bytes, 0) +
+            file.size >
+          200 * 1024
+        )
+          throw new Error("Combined corpus must be at most 200 KiB.");
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(
+          await file.arrayBuffer(),
+        );
+        const response = await fetch(`${API_URL}/documents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name, text }),
+        });
+        if (!response.ok) throw new Error("The document could not be indexed.");
+        const source = (await response.json()) as CorpusSource;
+        applySources([
+          ...sources.filter((item) => item.document_id !== source.document_id),
+          source,
+        ]);
+      } else {
+        const formData = new FormData();
+        formData.append("file", file);
+        const response = await fetch(`${API_URL}/documents`, {
+          method: "POST",
+          body: formData,
+        });
+        if (!response.ok) throw new Error("Upload failed");
+        await refreshDocuments();
       }
-    } catch(error) {
-      setDocuments((current) => current.filter((document) => document.id !== temporaryId));
-      setUploadError(error instanceof Error?error.message:"Could not index this document.");
+    } catch (error) {
+      setDocuments((current) =>
+        current.filter((document) => document.id !== temporaryId),
+      );
+      setUploadError(
+        error instanceof Error
+          ? error.message
+          : "Could not index this document.",
+      );
     } finally {
       setUploading(false);
     }
   }
 
+  function openSource(filename: string) {
+    const source = sources.find((item) => item.filename === filename);
+    if (source) setReader(source);
+  }
+  function answerParts() {
+    if (!message) return null;
+    const clean = message.answer
+      .replace(/^Based on the knowledge base:\s*/, "")
+      .replace(/GraphRAG connected:[\s\S]*?(?=#)/, "")
+      .replace(/# Illustrative demo company: /g, "\n\n")
+      .replace(/# /g, "\n\n");
+    return clean
+      .trim()
+      .split(/(\[doc_[^\]]+\])/g)
+      .map((part, index) => {
+        const citation = part.startsWith("[doc_") ? part.slice(1, -1) : "";
+        const sourceIndex = message.sources.findIndex(
+          (source) => source.citation === citation,
+        );
+        return sourceIndex >= 0 ? (
+          <button
+            className="citation-ref"
+            key={index}
+            onClick={() => openSource(message.sources[sourceIndex].title)}
+            aria-label={`Open citation ${sourceIndex + 1}: ${message.sources[sourceIndex].title}`}
+          >
+            {sourceIndex + 1}
+          </button>
+        ) : (
+          <span key={index}>{part}</span>
+        );
+      });
+  }
   return (
-    <main className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark"><Icon name="sparkles" size={18} /></div>
-          <span>know<span className="brand-accent">wise</span></span>
+    <div className="kw-app">
+      <aside className="kw-sidebar">
+        <a className="kw-brand" href="/">
+          k<span className="kw-brand-dot">.</span>
+          <span>knowwise</span>
+        </a>
+        <div className="kw-workspace-label">
+          <span className="kw-avatar">S</span>
+          <div>
+            <strong>The working library</strong>
+            <span>Your browser workspace</span>
+          </div>
         </div>
-        <div className="workspace-switcher">
-          <div className="workspace-avatar">AC</div>
-          <div><strong>Demo workspace</strong><span>Browser-owned corpus</span></div>
-          <Icon name="chevron-down" size={15} />
-        </div>
-        <nav className="primary-nav" aria-label="Primary navigation">
-          <span className="nav-label">Workspace</span>
-          <a className="nav-item active" href="#ask"><Icon name="message" size={18} />Ask knowledge <span className="nav-shortcut">⌘ K</span></a>
-          <a className="nav-item" href="#documents"><Icon name="folder" size={18} />Documents <span className="nav-count">{documents.length}</span></a>
-          <a className="nav-item" href="https://github.com/sidg2hp/enterprise-knowledge"><Icon name="activity" size={18} />Source code</a>
-          <span className="nav-label nav-label-spaced">Manage</span>
-          <a className="nav-item" href="https://sidg.dev"><Icon name="grid" size={18} />Portfolio</a>
-          <a className="nav-item" href="#documents"><Icon name="shield" size={18} />Local sources</a>
+        <div className="kw-nav-label">WORKSPACE</div>
+        <nav aria-label="Workspace navigation">
+          <button
+            className="active"
+            onClick={() => composerRef.current?.focus()}
+          >
+            <Icon name="message" />
+            Ask the library<kbd>⌘ K</kbd>
+          </button>
+          <a href="#documents">
+            <Icon name="book" />
+            Source documents<span>{documents.length}</span>
+          </a>
+          <button
+            onClick={() => setShowAbout(!showAbout)}
+            aria-expanded={showAbout}
+          >
+            <Icon name="info" />
+            The process
+          </button>
         </nav>
-        <div className="sidebar-footer">
-          <div className="usage-card"><div className="usage-heading"><span>Demo corpus</span><Icon name="file-text" size={16}/></div><strong>{formatFileSize(sources.reduce((sum,item)=>sum+item.size_bytes,0))}</strong><span className="usage-muted">{sources.length} / 10 sources · 200 KiB limit</span><p className="usage-muted">Stored in this browser. Sent for each query; no shared server index.</p><button className="secondary-button" onClick={()=>void refreshDocuments().catch(()=>setDocumentError('Could not restore sample sources.'))}>Restore sample corpus</button></div>
-          <div className="profile"><div className="profile-avatar">YOU</div><div><strong>Guest visitor</strong><span>Personal browser</span></div><Icon name="more" size={17} /></div>
+        <div className="kw-sidebar-note">
+          <span className="kw-note-rule" />
+          <p>
+            Good answers don’t
+            <br />
+            ask for your trust.
+            <br />
+            <em>They show their sources.</em>
+          </p>
+        </div>
+        <div className="kw-sidebar-bottom">
+          <div className="kw-storage">
+            <span>YOUR LIBRARY</span>
+            <strong>
+              {formatFileSize(
+                sources.reduce((sum, item) => sum + item.size_bytes, 0),
+              )}
+              <small> / 200 KiB</small>
+            </strong>
+            <div className="kw-storage-bar">
+              <i
+                style={{
+                  width: `${Math.min(100, (sources.reduce((sum, item) => sum + item.size_bytes, 0) / (200 * 1024)) * 100)}%`,
+                }}
+              />
+            </div>
+            <p>
+              Saved in this browser.
+              <br />
+              Isolated for every request.
+            </p>
+          </div>
+          <a
+            href="https://github.com/sidg2hp/enterprise-knowledge"
+            target="_blank"
+            rel="noreferrer"
+          >
+            View source code
+          </a>
+          <a href="https://sidg.dev">By Siddhartha Goswami</a>
         </div>
       </aside>
-
-      <section className="main-content">
-        <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><Icon name="chevron-right" size={14} /><strong>Ask knowledge</strong></div>
-          <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Search"><Icon name="search" size={18} /></button><button className="help-button" type="button"><Icon name="info" size={16} />Help center</button><div className="topbar-avatar">YOU</div></div>
+      <main className="kw-main">
+        <header className="kw-topbar">
+          <span>
+            WORKSPACE <span>/</span> ASK THE LIBRARY
+          </span>
+          <div>
+            <span className="kw-ready-mark" /> {readyCount} sources ready
+          </div>
         </header>
-
-        <div className="content-grid">
-          <section className="knowledge-column" id="ask">
-             <div className="page-heading"><div><p className="eyebrow"><span className="live-dot" />Knowledge assistant</p><h1>Find the signal in your knowledge.</h1><p className="heading-copy">Explore fictional sample documents or add your own text. This demo uses real BM25 and GraphRAG retrieval with extractive, cited answers.</p></div><div className="secure-note"><Icon name="shield" size={16} /><span>Browser-local workspace</span></div></div>
-
-            <div className={`answer-panel ${message ? "has-answer" : ""}`}>
-              {!message && !isQuerying && !queryError && <div className="welcome-state"><div className="welcome-icon"><Icon name="sparkles" size={22} /></div><h2>What would you like to know?</h2><p>Search across your indexed documents to get a grounded answer with clear sources.</p><div className="suggestion-list">{suggestedQuestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => void handleQuery(undefined, suggestion)}><span>{suggestion}</span><Icon name="arrow-up" size={15} /></button>)}</div></div>}
-              {isQuerying && <div className="loading-state"><div className="loading-orb"><span /><span /><span /></div><h2>Searching your knowledge...</h2><p>Retrieving the most relevant passages and checking their sources.</p><div className="loading-lines"><span /><span /><span /></div></div>}
-              {queryError && !isQuerying && <div className="error-state"><div className="error-icon"><Icon name="info" size={21} /></div><h2>We couldn’t complete that search.</h2><p>{queryError}</p><button className="secondary-button" type="button" onClick={() => void handleQuery(undefined, activeQuery)}>Try again <Icon name="arrow-up" size={15} /></button></div>}
-               {message && !isQuerying && <div className="answer-content"><div className="question-row"><div className="question-avatar">YOU</div><div><span className="answer-label">Your question</span><p>{message.question}</p></div></div><div className="assistant-row"><div className="assistant-avatar"><Icon name="sparkles" size={16} /></div><div className="assistant-copy"><div className="answer-meta"><span>Answer</span>{message.domain && <span className="domain-chip">{message.domain}</span>}<span className="signal-chip">{message.generationMode}</span><span className="signal-chip">{message.retrievalMode}</span><span className="answer-time">Just now</span></div><p className="answer-text">{message.answer}</p>{message.abstained && <div className="no-sources"><Icon name="info" size={15} /> No indexed passage matched this question, so the assistant abstained.</div>}{message.sources.length > 0 && <div className="sources-section"><div className="sources-heading"><span>Evidence passages</span><span>{message.sources.length} result{message.sources.length === 1 ? "" : "s"}{message.groundedness !== undefined ? ` · ${Math.round(message.groundedness * 100)}% grounded` : ""}{message.citationValidity !== undefined ? ` · ${Math.round(message.citationValidity * 100)}% cited` : ""}</span></div><div className="source-list">{message.sources.map((source) => <SourceCard key={source.id} source={source} />)}</div></div>}</div></div></div>}
+        <div className="kw-page">
+          <section className="kw-intro">
+            <div>
+              <span className="kw-eyebrow">YOUR KNOWLEDGE, CONNECTED.</span>
+              <h1>
+                Your sources.
+                <br />
+                <em>Clearer answers.</em>
+              </h1>
             </div>
-
-             <form className="composer" onSubmit={handleQuery}><div className="composer-top"><textarea value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={event=>{if((event.metaKey||event.ctrlKey)&&event.key==="Enter"){event.preventDefault();void handleQuery();}}} placeholder="Ask a question about your knowledge base..." rows={2} aria-label="Ask a question" /><button className="send-button" type="submit" disabled={!query.trim() || isQuerying} aria-label="Send question"><Icon name="arrow-up" size={18} /></button></div><div className="composer-bottom"><div className="composer-hint"><Icon name="sparkles" size={14} /> Answers are assembled from indexed evidence</div><span className="keyboard-hint">Press <kbd>⌘</kbd><kbd>↵</kbd> to send</span></div></form>
-            <p className="disclaimer"><Icon name="info" size={13} /> AI-generated answers may be incomplete. Always verify important information in the source document.</p>
+            <p>
+              Ask a question. Follow the citations.
+              <br />
+              Keep your documents and the evidence
+              <br />
+              on the same page.
+            </p>
           </section>
-
-          <aside className="documents-column" id="documents">
-            <div className="panel-heading"><div><h2>Knowledge base</h2><p>{readyCount} ready to answer questions</p></div><button className="add-button" type="button" onClick={() => fileInputRef.current?.click()}><Icon name="plus" size={16} />Add files</button></div>
-             <div className="upload-panel" onClick={() => fileInputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") fileInputRef.current?.click(); }}><div className="upload-icon"><Icon name="cloud-upload" size={20} /></div><div><strong>{uploading ? "Uploading document..." : "Add a source document"}</strong><p>TXT or Markdown · 64 KiB each · up to 10 sources</p></div><Icon name="chevron-right" size={17} /></div>
-             <input ref={fileInputRef} type="file" accept=".txt,.md,.markdown" onChange={(event) => void handleFiles(event)} hidden />
-             {uploadError && <div className="inline-error"><Icon name="info" size={15} /><span>{uploadError}</span><button type="button" onClick={() => setUploadError("")} aria-label="Dismiss upload error"><Icon name="x" size={14} /></button></div>}
-             {documentError && <div className="inline-error"><Icon name="info" size={15} /><span>{documentError}</span><button type="button" onClick={() => { setDocumentError(""); void refreshDocuments().catch(() => setDocumentError("The knowledge base is still unavailable.")); }} aria-label="Retry loading documents"><Icon name="clock" size={14} /></button></div>}
-            <div className="document-toolbar"><div className="doc-title"><span>Documents</span><span className="doc-count">{documents.length}</span></div><div className="doc-tools"><label className="search-field"><Icon name="search" size={15} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter" aria-label="Filter documents" /></label><button className="icon-button small" type="button" aria-label="Document options"><Icon name="more" size={16} /></button></div></div>
-             <div className="document-list">{filteredDocuments.length === 0 ? <div className="empty-documents"><div className="empty-icon"><Icon name="folder" size={20} /></div><strong>No documents found</strong><p>{documents.length === 0 ? "Upload a file to start building your knowledge base." : "Try a different search term."}</p>{documents.length === 0 && <button type="button" onClick={() => fileInputRef.current?.click()}>Upload your first file <Icon name="arrow-up" size={14} /></button>}</div> : filteredDocuments.map((document) => <div className="document-row" key={document.id}><div className={`document-icon ${document.type.toLowerCase()}`}><Icon name="file-text" size={17} /></div><div className="document-details"><strong title={document.name}>{document.name}</strong><span>{document.type} · {document.size} · {document.updated}</span></div><StatusBadge status={document.status} /><button type="button" className="row-more" aria-label={`Remove ${document.name}`} onClick={()=>applySources(sources.filter(source=>source.document_id!==document.id))}><Icon name="trash" size={16} /></button></div>)}</div>
-            <button className="view-all" type="button" onClick={()=>setFilter("")}>View all documents <Icon name="chevron-right" size={15} /></button>
-            <div className="index-status"><div className="index-status-icon"><Icon name="check" size={16} /></div><div><strong>Index is up to date</strong><p>Last synced just now</p></div><button type="button" aria-label="Index status information"><Icon name="info" size={15} /></button></div>
-          </aside>
+          {showAbout && (
+            <section className="kw-about">
+              <div>
+                <span className="kw-eyebrow">HOW THE DESK WORKS</span>
+                <h2>From a question to a source.</h2>
+                <p>
+                  Documents are chunked and indexed. BM25 finds relevant
+                  language; local GraphRAG contributes connected context. An
+                  extractive answer brings the evidence together, with citations
+                  you can open.
+                </p>
+              </div>
+              <div>
+                <h3>A bounded, private-by-design demo.</h3>
+                <p>
+                  Sample sources are fictional. Your uploads stay in this
+                  browser and are sent with each question to a request-scoped
+                  store, discarded after the response. No shared public library,
+                  paid model API or account is required.
+                </p>
+                <p>
+                  TXT / Markdown · 10 sources · 64 KiB each · 200 KiB total.
+                  Verify important details in the source text.
+                </p>
+              </div>
+            </section>
+          )}
+          <div className="kw-desk">
+            <section className="kw-question-column" id="ask">
+              <form
+                className={`kw-composer ${isQuerying ? "working" : ""}`}
+                onSubmit={handleQuery}
+              >
+                <label htmlFor="kw-question">
+                  WHAT WOULD YOU LIKE TO KNOW?
+                </label>
+                <textarea
+                  id="kw-question"
+                  ref={composerRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      (event.metaKey || event.ctrlKey) &&
+                      event.key === "Enter"
+                    ) {
+                      event.preventDefault();
+                      void handleQuery();
+                    }
+                  }}
+                  placeholder="Ask something your documents can answer…"
+                  rows={3}
+                />
+                <div>
+                  <span>
+                    <Icon name="book" size={15} />
+                    {readyCount} sources in context
+                  </span>
+                  <button type="submit" disabled={!query.trim() || isQuerying}>
+                    {isQuerying ? "Finding evidence…" : "Find answer"}
+                    <Icon name="search" size={16} />
+                  </button>
+                </div>
+              </form>
+              {!message && !isQuerying && !queryError && (
+                <>
+                  <div className="kw-prompts">
+                    <span>START WITH THE SAMPLE LIBRARY</span>
+                    {suggestedQuestions.map((suggestion, index) => (
+                      <button
+                        key={suggestion}
+                        onClick={() => void handleQuery(undefined, suggestion)}
+                      >
+                        <Icon
+                          name={
+                            index === 0
+                              ? "shield"
+                              : index === 1
+                                ? "folder"
+                                : "activity"
+                          }
+                          size={17}
+                        />
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="kw-empty">
+                    <div className="kw-empty-heading">
+                      <span className="kw-eyebrow">
+                        A LITTLE CONTEXT GOES A LONG WAY
+                      </span>
+                      <span>{sources.length} DOCUMENTS</span>
+                    </div>
+                    <h2>Start with what you know.</h2>
+                    <p>
+                      We’ve left a few fictional notes on your desk. Open one,
+                      or bring a document of your own.
+                    </p>
+                    <div className="kw-paper-stack">
+                      {sources.slice(0, 3).map((source, index) => (
+                        <button
+                          key={source.document_id}
+                          className={`kw-paper paper-${index}`}
+                          onClick={() => setReader(source)}
+                        >
+                          <div>
+                            <Icon name="file-text" size={17} />
+                            <span>
+                              {source.extension.toUpperCase().replace(".", "")}
+                            </span>
+                          </div>
+                          <strong>
+                            {source.filename
+                              .replace(/\.(md|txt|markdown)$/i, "")
+                              .replaceAll("-", " ")}
+                          </strong>
+                          <p>
+                            {source.text
+                              .replace(/^#.*\n/, "")
+                              .trim()
+                              .slice(0, 120)}
+                            …
+                          </p>
+                          <span className="kw-paper-footer">Open source</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+              {isQuerying && (
+                <div className="kw-loading" role="status">
+                  <div className="kw-scan-line" />
+                  <span className="kw-eyebrow">READING THE LIBRARY</span>
+                  <h2>Following the evidence.</h2>
+                  <p>
+                    Retrieving relevant passages and connecting their sources.
+                  </p>
+                  <div className="kw-skeleton-line" />
+                  <div className="kw-skeleton-line short" />
+                </div>
+              )}
+              {queryError && !isQuerying && (
+                <div className="kw-error" role="alert">
+                  <Icon name="info" size={20} />
+                  <div>
+                    <h3>We couldn’t complete that search.</h3>
+                    <p>{queryError}</p>
+                    <button
+                      onClick={() => void handleQuery(undefined, activeQuery)}
+                    >
+                      Try again
+                    </button>
+                  </div>
+                </div>
+              )}
+              {message && !isQuerying && (
+                <article className="kw-answer" aria-live="polite">
+                  <div className="kw-answer-heading">
+                    <span className="kw-eyebrow">EVIDENCE BRIEF</span>
+                    <span>
+                      {message.domain?.toLowerCase()} / {message.generationMode}
+                    </span>
+                  </div>
+                  <h2>{message.question}</h2>
+                  <div className="kw-answer-text">{answerParts()}</div>
+                  {message.abstained && (
+                    <p className="kw-abstention">
+                      <Icon name="info" size={16} />
+                      There wasn’t enough matching evidence to answer. Try a
+                      more specific question or add a relevant source.
+                    </p>
+                  )}
+                  <div className="kw-evidence-heading">
+                    <h3>The paper trail</h3>
+                    <span>{message.sources.length} cited passages</span>
+                  </div>
+                  <div className="kw-evidence-list">
+                    {message.sources.map((source, index) => (
+                      <button
+                        key={source.id}
+                        onClick={() => openSource(source.title)}
+                      >
+                        <span className="kw-citation-number">{index + 1}</span>
+                        <div>
+                          <strong>{source.title}</strong>
+                          <p>
+                            {source.snippet.replace(/^#.*\n/, "").slice(0, 155)}
+                            {source.snippet.length > 155 ? "…" : ""}
+                          </p>
+                          <span>
+                            {source.detail} · retrieval score{" "}
+                            {source.score.toFixed(2)}
+                          </span>
+                        </div>
+                        <Icon name="book" size={16} />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="kw-answer-footer">
+                    <span>
+                      Extractive answer · {message.retrievalMode} retrieval
+                    </span>
+                    <button
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(message.answer)
+                          .then(() => {
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 1800);
+                          })
+                          .catch(() => setCopied(false));
+                      }}
+                    >
+                      {copied ? "Copied" : "Copy answer"}
+                    </button>
+                  </div>
+                </article>
+              )}
+              <p className="kw-workspace-caption">
+                Evidence helps you verify an answer. It doesn’t guarantee
+                completeness or factual accuracy.
+              </p>
+            </section>
+            <aside className="kw-library" id="documents">
+              <div className="kw-library-heading">
+                <div>
+                  <span className="kw-eyebrow">ON YOUR DESK</span>
+                  <h2>
+                    Source library<span>{documents.length}</span>
+                  </h2>
+                </div>
+                <button
+                  aria-label="Add a source document"
+                  title="Add a source document"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  <Icon name="plus" size={20} />
+                </button>
+              </div>
+              <label className="kw-filter">
+                <Icon name="search" size={16} />
+                <input
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                  placeholder="Find a document…"
+                  aria-label="Filter documents"
+                />
+              </label>
+              <div className="kw-document-list">
+                {filteredDocuments.map((document) => (
+                  <div className="kw-document" key={document.id}>
+                    <button
+                      onClick={() => openSource(document.name)}
+                      aria-label={`Open ${document.name}`}
+                    >
+                      <span
+                        className={`kw-document-icon ${document.type.toLowerCase()}`}
+                      >
+                        <Icon name="file-text" size={20} />
+                      </span>
+                      <span>
+                        <strong>{document.name}</strong>
+                        <small>
+                          {document.type} · {document.size} · {document.updated}
+                        </small>
+                        <span className="kw-doc-status">
+                          {document.status === "Ready" ? (
+                            <Icon name="check" size={12} />
+                          ) : (
+                            <Icon name="clock" size={12} />
+                          )}{" "}
+                          {document.status}
+                        </span>
+                      </span>
+                    </button>
+                    {DEMO_MODE && (
+                      <button
+                        className="kw-remove"
+                        aria-label={`Remove ${document.name}`}
+                        onClick={() => {
+                          applySources(
+                            sources.filter(
+                              (source) => source.document_id !== document.id,
+                            ),
+                          );
+                          setMessage(null);
+                        }}
+                        disabled={isQuerying || uploading}
+                      >
+                        <Icon name="x" size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {!filteredDocuments.length && (
+                <p className="kw-no-documents">
+                  {documents.length
+                    ? "No matching documents."
+                    : "Your desk is empty. Add a source or restore the sample library."}
+                </p>
+              )}
+              <button
+                className="kw-upload"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+              >
+                <Icon name="cloud-upload" size={23} />
+                <strong>
+                  {uploading
+                    ? "Indexing your document…"
+                    : "Bring your own knowledge."}
+                </strong>
+                <span>Add a TXT or Markdown file</span>
+                <small>64 KiB each / 10 sources maximum</small>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.md,.markdown"
+                onChange={(event) => void handleFiles(event)}
+                hidden
+              />
+              {uploadError && (
+                <p className="kw-inline-error" role="alert">
+                  {uploadError}
+                </p>
+              )}
+              {documentError && (
+                <p className="kw-inline-error" role="alert">
+                  {documentError}
+                  <button
+                    onClick={() =>
+                      void refreshDocuments().catch(() =>
+                        setDocumentError("The service is still unavailable."),
+                      )
+                    }
+                  >
+                    Retry
+                  </button>
+                </p>
+              )}
+              <button
+                className="kw-restore"
+                disabled={isQuerying || uploading}
+                onClick={() => {
+                  void refreshDocuments()
+                    .then(() => setMessage(null))
+                    .catch(() =>
+                      setDocumentError("Could not restore sample sources."),
+                    );
+                }}
+              >
+                Restore sample library
+              </button>
+              <div className="kw-library-note">
+                <Icon name="shield" size={17} />
+                <p>
+                  Yours to explore.
+                  <br />
+                  <span>
+                    Your documents aren’t added to anyone else’s workspace.
+                  </span>
+                </p>
+              </div>
+            </aside>
+          </div>
+          <footer className="kw-footer">
+            <span>Knowwise / a library worth asking.</span>
+            <span>Built to keep the evidence close.</span>
+          </footer>
         </div>
-      </section>
-    </main>
+      </main>
+      <dialog
+        ref={readerRef}
+        className="kw-reader"
+        aria-labelledby="source-reader-title"
+        onCancel={() => setReader(null)}
+        onClick={(event) => {
+          if (event.target === readerRef.current) setReader(null);
+        }}
+      >
+        {reader && (
+          <>
+            <header>
+              <div>
+                <span className="kw-eyebrow">SOURCE DOCUMENT</span>
+                <h2 id="source-reader-title">{reader.filename}</h2>
+                <span>
+                  {formatFileSize(reader.size_bytes)} · {reader.chunk_count}{" "}
+                  indexed chunks
+                </span>
+              </div>
+              <button
+                aria-label="Close source document"
+                onClick={() => setReader(null)}
+              >
+                <Icon name="x" size={22} />
+              </button>
+            </header>
+            <div className="kw-reader-content">
+              {reader.text
+                .split(/\n\n+/)
+                .map((paragraph, index) =>
+                  paragraph.startsWith("#") ? (
+                    <h3 key={index}>{paragraph.replace(/^#+\s*/, "")}</h3>
+                  ) : (
+                    <p key={index}>{paragraph}</p>
+                  ),
+                )}
+            </div>
+            <footer>
+              <Icon name="check" size={15} />
+              Original source text. Verify the answer against this document.
+            </footer>
+          </>
+        )}
+      </dialog>
+    </div>
   );
 }

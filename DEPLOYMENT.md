@@ -15,3 +15,6 @@ The original persistent FastAPI entrypoint remains available for local/server de
 - `GET /api/documents` returns the sample corpus. `POST /api/query` accepts `{ "query": "...", "documents": [{ "filename": "policy.md", "text": "..." }] }` and returns cited evidence, abstention and evaluation metadata.
 
 GitHub pushes to the production branch deploy through the connected Vercel project `knowwise-sidg`. Manual deployment: `npx vercel --prod --yes --project knowwise-sidg`.
+## Interface
+
+The research-desk interface keeps the composer and source library together. Inline citations open the original document in a reader, with evidence passages displayed below each answer. Source previews, file filtering, upload/removal, copying answers and restoring samples are functional. Cmd/Ctrl+K focuses the composer; Cmd/Ctrl+Enter submits a question. Native dialogs support Escape and focus return. The layout adapts to narrow screens and respects reduced motion.
