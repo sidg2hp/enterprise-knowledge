@@ -158,7 +158,7 @@ function SourceCard({ source }: { source: Source }) {
       <div className="source-copy">
         <div className="source-title-row">
           <h4>{source.title}</h4>
-          <span>{Math.round(source.score * 100)}% match</span>
+          <span title="Raw retrieval score; not a probability">Score {source.score.toFixed(2)}</span>
         </div>
         <p>{source.detail} · {source.citation}</p>
         {expanded && <blockquote className="source-snippet">“{source.snippet}”</blockquote>}
