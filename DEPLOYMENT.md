@@ -19,3 +19,7 @@ GitHub pushes to the production branch deploy through the connected Vercel proje
 
 The research-terminal interface keeps the composer and source library together. Inline citations open the original document in a reader, with evidence passages displayed below each answer. Source previews, file filtering, upload/removal, copying answers and restoring samples are functional. Cmd/Ctrl+K focuses the composer; Cmd/Ctrl+Enter submits a question. The source inspector supports Escape and focus return. The layout adapts to narrow screens and respects reduced motion.
 The research terminal uses a compact navigation rail, a file index and a persistent source inspector. Desktop readers can keep the answer and its original document side by side. Excerpt/file views control source browsing. On phones, the inspector fills the screen and closing it restores focus. Print brief provides a dedicated paper layout that omits navigation and input controls.
+
+## Interactive source atlas
+
+The atlas maps the current browser corpus. A connection represents at least one shared non-boilerplate keyword, computed transparently from document text with set overlap. Selecting a node reveals an excerpt and shared language; Read original source opens the persistent inspector. Map/Files views and keyboard-accessible source buttons support exploration without inventing semantic scores. Query citations mark their source nodes. The underlying retrieval and inference APIs are unchanged.

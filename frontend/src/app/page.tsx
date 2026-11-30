@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { SourceAtlas } from "./source-atlas";
 import {
   parseStoredCorpus,
   readCorpusSnapshot,
@@ -544,7 +545,19 @@ export default function Home() {
     <div className={`kw-app ${reader ? "has-reader" : ""}`}>
       <aside className="kw-sidebar">
         <Link className="kw-brand" href="/">
-          kw<span>/</span>
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <path
+              d="M18 3 31 11v14L18 33 5 25V11L18 3Z"
+              fill="none"
+              stroke="currentColor"
+            />
+            <path
+              d="m5 11 13 7 13-7M18 18v15M18 3v15M5 25l13-7 13 7"
+              fill="none"
+              stroke="currentColor"
+            />
+          </svg>
+          <span>knowwise</span>
         </Link>
         <div className="kw-workspace-label">
           <span className="kw-avatar">S</span>
@@ -628,15 +641,22 @@ export default function Home() {
         <div className="kw-page">
           <section className="kw-intro">
             <div>
-              <span className="kw-eyebrow">
-                RETRIEVAL WORKSPACE / EXTRACTIVE MODE
-              </span>
-              <h1>Trace the answer.</h1>
+              <span className="kw-eyebrow">A RESEARCH ATLAS</span>
+              <h1>See what connects.</h1>
             </div>
             <p>
-              Query your sources. Inspect the evidence alongside the answer.
+              Move between ideas, follow a thread, and find the source behind
+              it.
             </p>
           </section>
+          <SourceAtlas
+            sources={sources}
+            citedIds={
+              message?.sources.map((source) => source.citation.split("#")[0]) ??
+              []
+            }
+            onOpen={openSource}
+          />
           {showAbout && (
             <section className="kw-about">
               <div>
