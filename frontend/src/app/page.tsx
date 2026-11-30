@@ -242,11 +242,12 @@ export default function Home() {
   const [reader, setReader] = useState<CorpusSource | null>(null);
   const [showAbout, setShowAbout] = useState(false);
   const [copied, setCopied] = useState(false);
-  const readerRef = useRef<HTMLDialogElement>(null);
+  const readerRef = useRef<HTMLElement>(null);
+  const readerOpener = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (reader) readerRef.current?.showModal();
-    else readerRef.current?.close();
+    if (reader) readerRef.current?.focus();
+    else readerOpener.current?.focus();
   }, [reader]);
   useEffect(() => {
     const focus = (event: KeyboardEvent) => {
@@ -493,7 +494,13 @@ export default function Home() {
     const source = sources.find((item) =>
       documentId ? item.document_id === documentId : item.filename === filename,
     );
-    if (source) setReader(source);
+    if (source) {
+      readerOpener.current = document.activeElement as HTMLElement;
+      setReader(source);
+    }
+  }
+  function closeReader() {
+    setReader(null);
   }
   function answerParts() {
     if (!message) return null;
@@ -530,17 +537,16 @@ export default function Home() {
       });
   }
   return (
-    <div className="kw-app">
+    <div className={`kw-app ${reader ? "has-reader" : ""}`}>
       <aside className="kw-sidebar">
         <a className="kw-brand" href="/">
-          KNOW<span>WISE</span>
-          <b aria-hidden="true">*</b>
+          kw<span>/</span>
         </a>
         <div className="kw-workspace-label">
           <span className="kw-avatar">S</span>
           <div>
-            <strong>The working library</strong>
-            <span>Your browser workspace</span>
+            <strong>KNOWWISE</strong>
+            <span>Research workspace</span>
           </div>
         </div>
         <div className="kw-nav-label">WORKSPACE</div>
@@ -618,19 +624,13 @@ export default function Home() {
         <div className="kw-page">
           <section className="kw-intro">
             <div>
-              <span className="kw-eyebrow">YOUR KNOWLEDGE, CONNECTED.</span>
-              <h1>
-                NO SOURCE.
-                <br />
-                <em>NO STORY.</em>
-              </h1>
+              <span className="kw-eyebrow">
+                RETRIEVAL WORKSPACE / EXTRACTIVE MODE
+              </span>
+              <h1>Trace the answer.</h1>
             </div>
             <p>
-              A working board for your documents.
-              <br />
-              Make a claim. Pull the thread.
-              <br />
-              Open the evidence.
+              Query your sources. Inspect the evidence alongside the answer.
             </p>
           </section>
           {showAbout && (
@@ -730,7 +730,7 @@ export default function Home() {
                         aria-pressed={boardView}
                         onClick={() => setBoardView(!boardView)}
                       >
-                        {boardView ? "VIEW: BOARD" : "VIEW: INDEX"}
+                        {boardView ? "VIEW: EXCERPTS" : "VIEW: FILES"}
                       </button>
                     </div>
                     <h2>Start with what you know.</h2>
@@ -745,7 +745,9 @@ export default function Home() {
                         <button
                           key={source.document_id}
                           className={`kw-paper paper-${index}`}
-                          onClick={() => setReader(source)}
+                          onClick={() =>
+                            openSource(source.filename, source.document_id)
+                          }
                         >
                           <div>
                             <Icon name="file-text" size={17} />
@@ -1025,13 +1027,17 @@ export default function Home() {
           </footer>
         </div>
       </main>
-      <dialog
+      <aside
         ref={readerRef}
         className="kw-reader"
         aria-labelledby="source-reader-title"
-        onCancel={() => setReader(null)}
-        onClick={(event) => {
-          if (event.target === readerRef.current) setReader(null);
+        hidden={!reader}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeReader();
+          }
         }}
       >
         {reader && (
@@ -1045,10 +1051,7 @@ export default function Home() {
                   indexed chunks
                 </span>
               </div>
-              <button
-                aria-label="Close source document"
-                onClick={() => setReader(null)}
-              >
+              <button aria-label="Close source document" onClick={closeReader}>
                 <Icon name="x" size={22} />
               </button>
             </header>
@@ -1069,7 +1072,7 @@ export default function Home() {
             </footer>
           </>
         )}
-      </dialog>
+      </aside>
     </div>
   );
 }
