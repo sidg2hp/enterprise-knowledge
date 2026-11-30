@@ -1,6 +1,23 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import Link from "next/link";
+import {
+  parseStoredCorpus,
+  readCorpusSnapshot,
+  serverCorpusSnapshot,
+  subscribeCorpus,
+  writeCorpusSnapshot,
+  type CorpusSource,
+} from "../lib/corpus-store";
 
 type IconName =
   | "activity"
@@ -60,9 +77,7 @@ type AssistantMessage = {
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/$/, "");
 
-type CorpusSource = ApiDocument & { text: string };
 const DEMO_MODE = API_URL === "/api";
-const CACHE_KEY = "knowwise-corpus-v1";
 
 type ApiDocument = {
   document_id: string;
@@ -226,8 +241,22 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 
 export default function Home() {
   const [boardView, setBoardView] = useState(true);
-  const [sources, setSources] = useState<CorpusSource[]>([]);
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
+  const snapshot = useSyncExternalStore(
+    subscribeCorpus,
+    readCorpusSnapshot,
+    serverCorpusSnapshot,
+  );
+  const savedSources = useMemo(() => parseStoredCorpus(snapshot), [snapshot]);
+  const [fetchedSources, setFetchedSources] = useState<CorpusSource[]>([]);
+  const [apiDocuments, setApiDocuments] = useState<KnowledgeDocument[]>([]);
+  const [pendingDocuments, setPendingDocuments] = useState<KnowledgeDocument[]>(
+    [],
+  );
+  const sources = DEMO_MODE ? (savedSources ?? fetchedSources) : fetchedSources;
+  const documents = [
+    ...pendingDocuments,
+    ...(DEMO_MODE ? sources.map(mapDocument) : apiDocuments),
+  ];
   const [query, setQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
   const [message, setMessage] = useState<AssistantMessage | null>(null);
@@ -268,13 +297,7 @@ export default function Home() {
   );
 
   function applySources(items: CorpusSource[]) {
-    setSources(items);
-    setDocuments(items.map(mapDocument));
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(items));
-    } catch {
-      /* Remain usable if storage is unavailable. */
-    }
+    writeCorpusSnapshot(items);
     setDocumentError("");
   }
   async function refreshDocuments() {
@@ -285,29 +308,11 @@ export default function Home() {
       sources?: CorpusSource[];
     };
     if (DEMO_MODE) applySources(data.sources ?? []);
-    else setDocuments((data.documents ?? []).map(mapDocument));
+    else setApiDocuments((data.documents ?? []).map(mapDocument));
   }
   useEffect(() => {
     let cancelled = false;
-    if (DEMO_MODE) {
-      try {
-        const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-        if (
-          Array.isArray(saved) &&
-          saved.length <= 10 &&
-          saved.every(
-            (item) =>
-              typeof item.filename === "string" &&
-              typeof item.text === "string" &&
-              typeof item.document_id === "string",
-          )
-        ) {
-          setSources(saved);
-          setDocuments(saved.map(mapDocument));
-          return;
-        }
-      } catch {}
-    }
+    if (DEMO_MODE && parseStoredCorpus(readCorpusSnapshot()) !== null) return;
     fetch(`${API_URL}/documents`)
       .then(async (response) => {
         if (!response.ok) throw new Error("Knowledge service unavailable");
@@ -318,9 +323,8 @@ export default function Home() {
         if (cancelled) return;
         if (DEMO_MODE) {
           const items = data.sources ?? [];
-          setSources(items);
-          setDocuments(items.map(mapDocument));
-        } else setDocuments((data.documents ?? []).map(mapDocument));
+          setFetchedSources(items);
+        } else setApiDocuments((data.documents ?? []).map(mapDocument));
       })
       .catch(() => {
         if (!cancelled)
@@ -425,7 +429,7 @@ export default function Home() {
     setUploading(true);
     setUploadError("");
     const temporaryId = `${file.name}-${file.lastModified}`;
-    setDocuments((current) => [
+    setPendingDocuments((current) => [
       {
         id: temporaryId,
         name: file.name,
@@ -476,15 +480,15 @@ export default function Home() {
         await refreshDocuments();
       }
     } catch (error) {
-      setDocuments((current) =>
-        current.filter((document) => document.id !== temporaryId),
-      );
       setUploadError(
         error instanceof Error
           ? error.message
           : "Could not index this document.",
       );
     } finally {
+      setPendingDocuments((current) =>
+        current.filter((document) => document.id !== temporaryId),
+      );
       setUploading(false);
     }
   }
@@ -539,9 +543,9 @@ export default function Home() {
   return (
     <div className={`kw-app ${reader ? "has-reader" : ""}`}>
       <aside className="kw-sidebar">
-        <a className="kw-brand" href="/">
+        <Link className="kw-brand" href="/">
           kw<span>/</span>
-        </a>
+        </Link>
         <div className="kw-workspace-label">
           <span className="kw-avatar">S</span>
           <div>
