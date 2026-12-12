@@ -11,11 +11,13 @@ from starlette.concurrency import run_in_threadpool
 
 try:  # Support both `uvicorn main:app` from backend/ and package imports.
     from .graph import app_graph
+    from .finance_api import router as finance_router
     from .knowledge import DocumentError, get_document_store, ingest_document
     from .evaluation import evaluate_grounding
     from .observability import ensure_request_id, get_event_logger
 except ImportError:  # pragma: no cover - exercised by the direct server command
     from graph import app_graph
+    from finance_api import router as finance_router
     from knowledge import DocumentError, get_document_store, ingest_document
     from evaluation import evaluate_grounding
     from observability import ensure_request_id, get_event_logger
@@ -39,6 +41,7 @@ app = FastAPI(
     description="Evidence-grounded document search with deterministic citations.",
     lifespan=lifespan,
 )
+app.include_router(finance_router)
 
 allowed_origins = [
     origin.strip()
