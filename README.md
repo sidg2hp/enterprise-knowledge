@@ -3,6 +3,8 @@
 [![CI](https://github.com/sidg2hp/enterprise-knowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/sidg2hp/enterprise-knowledge/actions/workflows/ci.yml)
 [![Repository](https://img.shields.io/badge/repository-GitHub-181717?logo=github)](https://github.com/sidg2hp/enterprise-knowledge)
 
+**[Live demo](https://knowwise-sidg.vercel.app)**
+
 Knowwise is an evidence-first internal knowledge assistant. A user indexes a
 UTF-8 text or Markdown document, asks a question, and receives a deterministic
 retrieval result with inspectable passages and stable citation IDs. The
@@ -18,7 +20,7 @@ engineering interview.
 | Retrieval | BM25 + local GraphRAG by default; optional vector/FAISS and Ollama embeddings |
 | Answer behavior | Extractive by default; optional Ollama synthesis with evidence and abstention |
 | Automated checks | Backend pytest plus frontend lint, typecheck, and build |
-| Public deployment | Not currently published; run locally with Docker Compose |
+| Public deployment | [Live demo](https://knowwise-sidg.vercel.app) on Vercel with a browser-owned corpus |
 
 ## What is implemented
 
