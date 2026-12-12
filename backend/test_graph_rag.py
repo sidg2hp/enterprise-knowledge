@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+
+import httpx
+import pytest
 
 from graph_rag import (
     GraphRAGIndex,
@@ -133,3 +137,30 @@ def test_neo4j_paths_resolve_to_live_passages_in_hybrid_workflow(tmp_path, monke
     assert evidence["vector_score"] is not None
     assert result["citations"] == [row["citation"] for row in result["evidence"]]
     assert "deleted#chunk-0" not in result["citations"]
+
+
+def test_compose_hybrid_retrieval():
+    url = os.getenv("KNOWWISE_COMPOSE_API_URL")
+    if not url:
+        pytest.skip("requires the running Compose stack")
+    with httpx.Client(base_url=url, timeout=15) as client:
+        upload = client.post(
+            "/documents", files={"file": ("candidate.md", b"Alice reports to Bob.")}
+        )
+        upload.raise_for_status()
+        document_id = upload.json()["document_id"]
+        query = {"query": "Which candidate reports to Bob?"}
+        try:
+            response = client.post("/query", json=query)
+            response.raise_for_status()
+            result = response.json()
+            assert result["agent"]["name"] == "hr_agent"
+            assert result["graph_context"]["status"]["neo4j_result_count"] > 0
+            evidence = next(item for item in result["evidence"] if item["document_id"] == document_id)
+            assert {"bm25", "faiss", "neo4j"} <= set(evidence["retrieval_sources"])
+            assert evidence["citation"] in result["citations"]
+        finally:
+            client.delete(f"/documents/{document_id}").raise_for_status()
+        response = client.post("/query", json=query)
+        response.raise_for_status()
+        assert all(item["document_id"] != document_id for item in response.json()["evidence"])
