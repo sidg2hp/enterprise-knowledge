@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 from time import perf_counter
 
@@ -6,24 +7,41 @@ import os
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 try:  # Support both `uvicorn main:app` from backend/ and package imports.
     from .graph import app_graph
+    from .finance_api import router as finance_router
     from .knowledge import DocumentError, get_document_store, ingest_document
     from .evaluation import evaluate_grounding
     from .observability import ensure_request_id, get_event_logger
 except ImportError:  # pragma: no cover - exercised by the direct server command
     from graph import app_graph
+    from finance_api import router as finance_router
     from knowledge import DocumentError, get_document_store, ingest_document
     from evaluation import evaluate_grounding
     from observability import ensure_request_id, get_event_logger
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    store = get_document_store()
+    try:
+        await run_in_threadpool(store.refresh_graph_projection)
+        yield
+    finally:
+        writer = store.graph_rag.neo4j_writer
+        if writer is not None:
+            await run_in_threadpool(writer.close)
 
 
 app = FastAPI(
     title="Enterprise Knowledge Assistant API",
     version="0.2.0",
     description="Evidence-grounded document search with deterministic citations.",
+    lifespan=lifespan,
 )
+app.include_router(finance_router)
 
 allowed_origins = [
     origin.strip()
@@ -92,6 +110,7 @@ def run_query(req: QueryRequest, request: Request):
         evaluation = evaluate_grounding(
             result.get("response", ""), evidence, citations, result.get("abstained", False)
         )
+        evaluation["draft_review"] = result.get("draft_review", {"status": "not_run"})
         latency_ms = (perf_counter() - started) * 1000
         event_logger.query(
             request_id,

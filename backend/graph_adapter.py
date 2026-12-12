@@ -1,4 +1,4 @@
-"""Optional, read-only Neo4j context adapter.
+"""Optional Neo4j traversal over the indexed knowledge graph.
 
 The local JSON retriever remains the source of truth for offline operation.  This
 module deliberately imports the Neo4j driver only when a complete configuration
@@ -12,7 +12,16 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
+
+try:
+    from neo4j.exceptions import DriverError, Neo4jError
+except ImportError:
+    NEO4J_ERRORS: tuple[type[Exception], ...] = ()
+else:
+    NEO4J_ERRORS = (DriverError, Neo4jError)
+
+GRAPH_OPERATION_ERRORS = (OSError, RuntimeError, ValueError) + NEO4J_ERRORS
 
 
 _WRITE_KEYWORDS = re.compile(
@@ -21,6 +30,26 @@ _WRITE_KEYWORDS = re.compile(
 )
 _READ_START = re.compile(r"^(?:MATCH|OPTIONAL\s+MATCH|UNWIND|WITH|RETURN)\b", re.IGNORECASE)
 
+SEARCH_CONTEXT_CYPHER = """
+MATCH (seed:Entity)
+WHERE seed.name =~ $entity_pattern
+WITH seed ORDER BY seed.entity_id LIMIT 20
+MATCH path = (seed)-[:RELATED_TO*1..2]-(neighbor:Entity)
+WHERE all(edge IN relationships(path) WHERE any(citation IN edge.citations
+    WHERE split(citation, '#')[0] IN $document_ids))
+UNWIND last(relationships(path)).citations AS citation
+WITH path, citation
+WHERE split(citation, '#')[0] IN $document_ids
+ORDER BY length(path), [edge IN relationships(path) | edge.relation_id]
+WITH citation, collect(path)[0] AS best
+RETURN citation, [entity IN nodes(best) | entity.name] AS entities,
+       [edge IN relationships(best) | {
+           source: startNode(edge).name, relation: edge.relation_type,
+           target: endNode(edge).name
+       }] AS relations
+ORDER BY length(best), citation
+LIMIT $limit
+"""
 
 @dataclass(frozen=True)
 class Neo4jConfig:
@@ -107,6 +136,8 @@ class Neo4jGraphAdapter:
                 self.config.uri,
                 auth=(self.config.username, self.config.password),
                 connection_timeout=self.config.timeout_seconds,
+                connection_acquisition_timeout=self.config.timeout_seconds,
+                max_transaction_retry_time=0,
             )
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             self._disabled_reason = "driver_unavailable"
@@ -126,36 +157,36 @@ class Neo4jGraphAdapter:
                 rows = session.execute_read(
                     lambda tx: [dict(record) for record in tx.run(cypher, parameters or {})]
                 )
-        except (OSError, RuntimeError, TimeoutError, ValueError):
+        except GRAPH_OPERATION_ERRORS:
             # A graph is an optional context source.  A network/auth/schema
             # issue must never make offline lexical retrieval fail.
             self._disabled_reason = "query_unavailable"
             return []
         return rows if isinstance(rows, list) else []
 
-    def search_context(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
-        """Find text-bearing graph nodes using a parameterized read query."""
+    def search_context(
+        self, query: str, *, document_ids: Sequence[str] = (), limit: int = 5
+    ) -> list[dict[str, Any]]:
+        """Traverse related entities and return paths anchored to current citations."""
 
-        if not query.strip() or not self.config.complete:
+        tokens = sorted(set(re.findall(r"[a-z0-9]+", query.lower())))
+        if not tokens or not document_ids or not self.config.complete:
             return []
-        safe_limit = min(max(int(limit), 1), 20)
-        cypher = (
-            "MATCH (node) "
-            "WHERE any(key IN keys(node) WHERE toString(node[key]) CONTAINS $query) "
-            "RETURN labels(node) AS labels, properties(node) AS properties "
-            "LIMIT $limit"
+        rows = self.read(
+            SEARCH_CONTEXT_CYPHER,
+            {
+                "entity_pattern": r"(?i).*\b(?:" + "|".join(tokens) + r")\b.*",
+                "document_ids": list(document_ids),
+                "limit": min(max(int(limit), 1), 20),
+            },
         )
-        rows = self.read(cypher, {"query": query.strip(), "limit": safe_limit})
-        contexts: list[dict[str, Any]] = []
-        for row in rows:
-            properties = row.get("properties", {})
-            if not isinstance(properties, dict):
-                properties = {}
-            labels = row.get("labels", [])
-            if not isinstance(labels, list):
-                labels = []
-            contexts.append({"labels": labels, "properties": properties})
-        return contexts
+        return [
+            {
+                "citation": row["citation"],
+                "graph_paths": [{"entities": row["entities"], "relations": row["relations"]}],
+            }
+            for row in rows
+        ]
 
     def close(self) -> None:
         if self._driver is not None:

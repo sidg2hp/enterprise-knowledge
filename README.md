@@ -17,8 +17,8 @@ engineering interview.
 | --- | --- |
 | Local application | Working end-to-end vertical slice |
 | Supported ingestion | UTF-8 `.txt`, `.md`, and `.markdown` |
-| Retrieval | BM25 + local GraphRAG by default; optional vector/FAISS and Ollama embeddings |
-| Answer behavior | Extractive by default; optional Ollama synthesis with evidence and abstention |
+| Retrieval | BM25, FAISS, and Neo4j GraphRAG in Compose. Bare Python defaults to BM25 and the local graph. |
+| Answer behavior | Extractive by default. Optional Ollama synthesis with semantic review and inline citation checks. |
 | Automated checks | Backend pytest plus frontend lint, typecheck, and build |
 | Public deployment | [Live demo](https://knowwise-sidg.vercel.app) on Vercel with a browser-owned corpus |
 
@@ -26,6 +26,8 @@ engineering interview.
 
 - FastAPI API for document upload, listing, deletion, health, readiness, and
   querying.
+- Transaction review workspace at `/finance` with CSV validation, duplicate
+  detection, and a rolling account-and-currency baseline for amount anomalies.
 - Deterministic normalization, SHA-256 content metadata, paragraph-aware
   chunking, and stable `document_id#chunk-N` citations.
 - A persisted, atomic JSON document store and a lexical retriever that works
@@ -35,15 +37,19 @@ engineering interview.
   installed, with a deterministic hash-vector fallback for offline CI.
 - Optional Ollama embeddings and chat synthesis with an evidence-only prompt;
   the extractive answer path remains the safe fallback.
-- LangGraph orchestration for six domains: HR, policy, precedent, finance,
-  engineering, and general enterprise knowledge.
+- LangGraph routes queries to HR, policy, precedent, finance, engineering, or
+  general specialists. Specialists prefer relevant passages from domain-matched
+  filenames and give the answer model domain-specific guidance.
 - A deterministic local graph index that extracts entities and relations from
   chunks, traverses up to two hops, and returns graph paths tied to source
-  citations. The same graph can be projected to optional Neo4j using fixed
-  parameterized Cypher. Graph context never replaces source-passage grounding.
+  citations. Neo4j traverses up to two relationships over the same graph and
+  contributes citation-linked matches to the final ranking. Source text and
+  document IDs are resolved from the current document store.
 - Explicit abstention when no indexed passage matches a query.
 - Deterministic evaluation for Recall@k, MRR@k, citation validity,
-  groundedness proxy, and abstention accuracy.
+  groundedness proxy, and abstention accuracy. When Ollama drafts an answer,
+  a separate model call checks claim support and citation placement. Rejected
+  drafts fall back to cited excerpts.
 - Request-correlated JSON event logging that records metadata and hashes but
   never logs document or query text.
 - Next.js workspace UI with real document loading, upload states, answer
@@ -54,24 +60,16 @@ engineering interview.
 
 ## Honest scope and trade-offs
 
-The current release supports `.txt`, `.md`, and `.markdown` only. BM25 and the
-local JSON GraphRAG index run by default offline. FAISS, Ollama, and Neo4j are
-optional integrations and require their own runtime setup; CI does not depend
-on them.
-Authentication, document-level permissions, PDF extraction, and a measured
-95% research-time reduction are not implemented or claimed. The system does
-not claim 100% grounding: it validates citation resolution and reports a
-deterministic lexical groundedness proxy.
-
-This is a deliberate first release: optional integrations are real code paths,
-while the default remains reproducible. The next production-oriented steps are
-PDF extraction, authentication and document-level ACL filtering, a durable
-multi-process index, and a larger benchmark with manually reviewed claims.
+The assistant supports UTF-8 text and Markdown. Without a model, FAISS indexes
+deterministic hash embeddings, which encode token overlap. Configure an Ollama
+embedding model for semantic retrieval. The offline evaluation reports lexical
+overlap and citation resolution. Optional model review provides a separate
+assessment of claim support.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
   U[User] --> F[Next.js workspace]
   F -->|upload| A[FastAPI]
   F -->|query| A
@@ -79,22 +77,24 @@ flowchart LR
   I --> S[(Atomic JSON store)]
   A --> G[LangGraph]
   G --> D{Six-domain router}
-  D --> L[Specialist metadata node]
-  L --> R[BM25 / vector retrieval]
-  R --> N[(Local GraphRAG index)]
-  N -. optional projection .-> X[(Neo4j)]
-  R --> S
-  R --> V[Evidence passages]
-  V --> O[Optional Ollama synthesis]
-  O --> C[Citation + grounding evaluator]
+  D --> L[Domain specialist]
+  L --> R[Rank fusion]
+  S --> R
+  B[BM25 and FAISS] --> R
+  I --> N[(Local graph)]
+  N --> R
+  N --> X[(Neo4j)]
+  X --> R
+  R --> V[Source passages]
+  V --> O[Answer draft]
+  O --> C[Citation and groundedness review]
   C --> F
 ```
 
 ## Prerequisites
 
 - Docker Engine with Compose, or
-- Python 3.10.8 (pinned in `backend/.python-version`) and Node.js 20.x
-  (the frontend image uses Node 20; `.nvmrc` pins 20.19.0).
+- The Python version pinned in `backend/.python-version` and Node.js 24.x for the frontend.
 
 No API keys are required for the tested local flow.
 
@@ -102,6 +102,7 @@ No API keys are required for the tested local flow.
 
 ```bash
 cp .env.example .env
+# Set NEO4J_PASSWORD in .env to a unique, randomly generated password.
 docker compose up --build
 ```
 
@@ -120,24 +121,19 @@ For a non-local deployment, set `NEXT_PUBLIC_API_URL` to the public backend
 origin before building the frontend and set `CORS_ORIGINS` to the exact UI
 origin. Do not commit secrets or put secrets in `NEXT_PUBLIC_*` variables.
 
-### Optional vector, Ollama, and Neo4j integrations
+### Retrieval and model configuration
 
-The default Compose stack is deliberately offline-friendly. To enable the
-optional adapters, install the pinned packages in
-`backend/requirements.optional.lock`, run Ollama separately, and configure
-the variables in `.env.example`. Set `KNOWLEDGE_RETRIEVER_MODE=hybrid` to
-combine BM25 with vector scores. If FAISS or Ollama is unavailable, the
-retriever records the fallback mode instead of failing the request.
+Compose starts Neo4j and waits for its database health check. The backend uses
+BM25, FAISS, and Neo4j by default. It reprojects existing documents at startup
+and uses the local graph if Neo4j becomes unavailable. On an existing Neo4j
+volume, set `NEO4J_PASSWORD` to the password already configured there.
 
-To start the optional Neo4j service in the Compose profile:
-
-```bash
-docker compose --profile graph up --build
-```
-
-Set `NEO4J_URI=bolt://neo4j:7687`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` to
-match the profile's `NEO4J_AUTH` value. Neo4j is used only for read-only graph
-context; the returned answer must still cite local evidence passages.
+To enable model embeddings and answer generation, run Ollama separately, pull
+the configured embedding and chat models, and set `OLLAMA_BASE_URL` to an
+address reachable from the backend. Docker Desktop can reach host Ollama at
+`http://host.docker.internal:11434`. Set `OLLAMA_JUDGE_MODEL` to use a different
+review model. It defaults to the configured chat model. The query API reports
+the review outcome under `evaluation.draft_review`.
 
 ## Run locally
 
@@ -194,6 +190,27 @@ Backend tests cover deterministic ingestion, stable chunk metadata, real
 retrieval, citation integrity, abstention, upload/list/delete API behavior,
 invalid uploads, and health/readiness endpoints.
 
+## Transaction review
+
+Open `/finance` and run the synthetic sample, or upload a de-identified UTF-8
+CSV with `transaction_id`, `account_id`, `timestamp`, `amount`, and `currency`.
+The API analyzes up to 5,000 records and 256 KiB per batch. It checks required
+fields, IDs, timestamps with explicit offsets, positive decimal amounts, and
+the shape of currency codes. Results identify CSV lines and omit raw IDs.
+The transaction CSV is processed in the request and is not added to the
+knowledge store.
+
+For each account and currency, transactions are ordered by timestamp, with CSV
+order breaking ties. Scoring starts after five records and uses up to 30 prior
+amounts. The threshold is the greater of three times the median or the median
+plus six median absolute deviations. The report separates flagged transactions,
+records with insufficient history, and rejected records. Flags are candidates
+for review and carry no fraud classification.
+
+The sample and analysis endpoints are `GET /finance/sample` and
+`POST /finance/analyze` (multipart field `file`). The public demo uses
+the same endpoints under `/api`.
+
 ## API quick start
 
 ```bash
@@ -215,14 +232,15 @@ evidence item in the same response.
 backend/
   main.py             FastAPI routes and operational endpoints
   graph.py            LangGraph workflow and citation validation
-  graph_adapter.py    optional read-only Neo4j context
+  graph_adapter.py    parameterized Neo4j traversal
   retrieval.py        BM25, vector, FAISS, and Ollama embedding adapters
-  llm.py              optional Ollama grounded chat adapter
+  llm.py              Ollama answer drafting and semantic review
   knowledge.py        ingestion, chunking, persistence, retrieval
   evaluation.py       deterministic quality metrics
   evaluate.py         versioned offline evaluation runner
   observability.py    request-safe structured event logging
-  test_graph.py       offline behavior and API tests
+  test_graph.py       API and answer review tests
+  test_graph_domains.py  specialist routing and evidence tests
 frontend/src/app/
   page.tsx            workspace UI and API integration
   globals.css         responsive visual system
@@ -246,5 +264,4 @@ and a managed persistence/index layer with backups.
    questions, publishing Recall@k/MRR@k comparisons.
 3. Add authentication, workspace isolation, upload quotas, and prompt/
    document-injection tests.
-4. Add a production persistence/index layer and a deterministic fake model for
-   Ollama synthesis tests, retaining the citation validator and abstention gate.
+4. Add a production persistence and indexing layer.

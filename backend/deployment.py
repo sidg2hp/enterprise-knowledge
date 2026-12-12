@@ -9,13 +9,16 @@ from pydantic import BaseModel, Field
 try:
     from .knowledge import DocumentStore, DocumentError, ingest_document
     from .graph import app_graph
+    from .finance_api import router as finance_router
     from .evaluation import evaluate_grounding
 except ImportError:
     from knowledge import DocumentStore, DocumentError, ingest_document
     from graph import app_graph
+    from finance_api import router as finance_router
     from evaluation import evaluate_grounding
 
 app = FastAPI(title="Knowwise public demo", version="0.3.0")
+app.include_router(finance_router, prefix="/api")
 MAX_CORPUS_BYTES = 200 * 1024
 class Source(BaseModel):
     filename: str = Field(min_length=1, max_length=128)

@@ -403,17 +403,24 @@ class HybridRetriever:
             texts = [str(record.get("text", "")) for record in records]
             keys = list(record_by_key)
             try:
-                vectors = self.embedding_provider.embed(texts)
-                if len(vectors) != len(records):
+                embeddings = self.embedding_provider.embed([*texts, query])
+                if len(embeddings) != len(records) + 1:
                     raise EmbeddingError("embedding provider returned the wrong number of vectors")
+                vectors, query_vector = embeddings[:-1], embeddings[-1]
                 index: PurePythonVectorIndex | FAISSVectorIndex
                 if self.prefer_faiss and FAISSVectorIndex.available():
                     index = FAISSVectorIndex.build(vectors, keys)
                 else:
                     index = PurePythonVectorIndex(vectors, keys)
                 self.vector_backend = index.backend
-                query_vector = self.embedding_provider.embed([query])[0]
-                vector_by_key = dict(index.search(query_vector, max(limit, len(records))))
+                uses_hash_embeddings = isinstance(self.embedding_provider, DeterministicHashEmbedder) or (
+                    isinstance(self.embedding_provider, FallbackEmbeddingProvider)
+                    and self.embedding_provider.last_mode == "deterministic-fallback"
+                )
+                vector_by_key = {
+                    key: score for key, score in index.search(query_vector, len(records))
+                    if score > 0 and (not uses_hash_embeddings or key in lexical_by_key)
+                }
                 active_mode = "vector" if self.mode == "vector" else "hybrid"
             except (EmbeddingError, OptionalDependencyError, OSError, URLError, TimeoutError, ValueError):
                 self.vector_backend = "unavailable"
@@ -421,7 +428,9 @@ class HybridRetriever:
                 if self.mode == "vector":
                     active_mode = "bm25-fallback"
 
-        keys = set(lexical_by_key) | set(vector_by_key)
+        keys = set(vector_by_key)
+        if active_mode != "vector":
+            keys.update(lexical_by_key)
         if not keys:
             return []
         max_lexical = max((hit.score for hit in lexical_by_key.values()), default=0.0)

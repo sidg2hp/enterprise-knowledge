@@ -4,13 +4,15 @@ This backend is an offline-friendly evidence-grounded decision-intelligence
 slice. It accepts UTF-8 TXT and Markdown files, stores deterministic
 document/chunk metadata in `data/documents.json`, builds a citation-linked
 local GraphRAG index in `data/graph.json`, and answers queries with BM25 plus
-graph context by default. Optional vector retrieval, FAISS, Ollama, and
-Neo4j projection/context adapters are available without making them required
-for CI. Queries abstain when no indexed evidence matches.
+graph context by default. Docker Compose enables FAISS and Neo4j traversal.
+LangGraph routes queries across six domain specialists and LangChain builds
+evidence-only prompts for optional Ollama generation. A separate review call
+checks generated answers for claim support and citation accuracy. Queries
+abstain when no indexed evidence matches.
 
 ## Setup
 
-Use Python 3.10.8 (the version is pinned in `.python-version`):
+Use the Python version pinned in `.python-version`:
 
 ```bash
 python -m venv .venv
@@ -50,7 +52,7 @@ claim of universal answer quality.
 
 Optional integrations use the pinned packages in
 `requirements.optional.lock`. Ollama is configured with `OLLAMA_BASE_URL`,
-`OLLAMA_EMBEDDING_MODEL`, and `OLLAMA_CHAT_MODEL`. Neo4j uses
+`OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`, and optionally `OLLAMA_JUDGE_MODEL`. Neo4j uses
 `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD`; its adapter rejects
 write Cypher and degrades to disabled context when unavailable. Local GraphRAG
 is still active when Neo4j is not configured.
