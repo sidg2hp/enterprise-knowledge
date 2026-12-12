@@ -57,7 +57,7 @@ services:
       retries: 12
 
   neo4j:
-    image: neo4j:5.28-community
+    image: neo4j:5.26-community
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-knowwise-local}
     volumes:
