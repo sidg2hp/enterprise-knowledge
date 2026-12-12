@@ -575,6 +575,10 @@ export default function Home() {
             <Icon name="message" />
             Ask the library<kbd>⌘ K</kbd>
           </button>
+          <Link href="/finance">
+            <Icon name="activity" />
+            Transaction review
+          </Link>
           <a href="#documents">
             <Icon name="book" />
             Source documents<span>{documents.length}</span>

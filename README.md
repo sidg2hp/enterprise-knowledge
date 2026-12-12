@@ -26,6 +26,8 @@ engineering interview.
 
 - FastAPI API for document upload, listing, deletion, health, readiness, and
   querying.
+- Transaction review workspace at `/finance` with CSV validation, duplicate
+  detection, and a rolling account-and-currency baseline for amount anomalies.
 - Deterministic normalization, SHA-256 content metadata, paragraph-aware
   chunking, and stable `document_id#chunk-N` citations.
 - A persisted, atomic JSON document store and a lexical retriever that works
@@ -186,6 +188,27 @@ claims about production performance.
 Backend tests cover deterministic ingestion, stable chunk metadata, real
 retrieval, citation integrity, abstention, upload/list/delete API behavior,
 invalid uploads, and health/readiness endpoints.
+
+## Transaction review
+
+Open `/finance` and run the synthetic sample, or upload a de-identified UTF-8
+CSV with `transaction_id`, `account_id`, `timestamp`, `amount`, and `currency`.
+The API analyzes up to 5,000 records and 256 KiB per batch. It checks required
+fields, IDs, timestamps with explicit offsets, positive decimal amounts, and
+the shape of currency codes. Results identify CSV lines and omit raw IDs.
+The transaction CSV is processed in the request and is not added to the
+knowledge store.
+
+For each account and currency, transactions are ordered by timestamp, with CSV
+order breaking ties. Scoring starts after five records and uses up to 30 prior
+amounts. The threshold is the greater of three times the median or the median
+plus six median absolute deviations. The report separates flagged transactions,
+records with insufficient history, and rejected records. Flags are candidates
+for review and carry no fraud classification.
+
+The sample and analysis endpoints are `GET /finance/sample` and
+`POST /finance/analyze` (multipart field `file`). The public demo uses
+the same endpoints under `/api`.
 
 ## API quick start
 
