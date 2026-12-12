@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 from time import perf_counter
 
@@ -6,6 +7,7 @@ import os
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 try:  # Support both `uvicorn main:app` from backend/ and package imports.
     from .graph import app_graph
@@ -19,10 +21,21 @@ except ImportError:  # pragma: no cover - exercised by the direct server command
     from observability import ensure_request_id, get_event_logger
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    store = get_document_store()
+    await run_in_threadpool(store.refresh_graph_projection)
+    yield
+    writer = store.graph_rag.neo4j_writer
+    if writer is not None:
+        writer.close()
+
+
 app = FastAPI(
     title="Enterprise Knowledge Assistant API",
     version="0.2.0",
     description="Evidence-grounded document search with deterministic citations.",
+    lifespan=lifespan,
 )
 
 allowed_origins = [

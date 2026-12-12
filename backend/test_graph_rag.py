@@ -10,7 +10,10 @@ from graph_rag import (
     extract_entities,
     extract_relations,
 )
-from knowledge import ingest_document
+from graph import app_graph
+from graph_adapter import Neo4jConfig, Neo4jGraphAdapter
+from knowledge import DocumentStore, ingest_document
+from retrieval import HybridRetriever
 
 
 def _document() -> dict:
@@ -103,3 +106,30 @@ def test_neo4j_writer_uses_fixed_parameterized_relation_cypher():
     assert "$relation_type" in UPSERT_RELATION_CYPHER
     assert "RELATED_TO" in UPSERT_RELATION_CYPHER
     assert "{relation_type}" not in UPSERT_RELATION_CYPHER
+
+
+def test_neo4j_paths_resolve_to_live_passages_in_hybrid_workflow(tmp_path, monkeypatch):
+    store = DocumentStore(tmp_path / "documents.json", HybridRetriever(mode="hybrid"))
+    document = store.upsert(_document())
+    chunk = next(item for item in document["chunks"] if "reports to Bob" in item["text"])
+    adapter = Neo4jGraphAdapter(Neo4jConfig("bolt://example", "neo4j", "password"))
+
+    def read(cypher, parameters):
+        assert "[:RELATED_TO*1..2]" in cypher
+        assert parameters["document_ids"] == [document["document_id"]]
+        return [
+            {"citation": chunk["citation"], "entities": ["Alice", "Bob"], "relations": []},
+            {"citation": "deleted#chunk-0", "entities": [], "relations": []},
+        ]
+
+    monkeypatch.setattr(adapter, "read", read)
+    monkeypatch.setattr("graph.get_graph_adapter", lambda: adapter)
+    result = app_graph.invoke({"query": "Who reports to Bob?", "document_store": store})
+
+    evidence = next(item for item in result["evidence"] if item["citation"] == chunk["citation"])
+    assert evidence["citation"] == chunk["citation"]
+    assert evidence["text"] == chunk["text"]
+    assert {"bm25", "neo4j"} <= set(evidence["retrieval_sources"])
+    assert evidence["vector_score"] is not None
+    assert result["citations"] == [row["citation"] for row in result["evidence"]]
+    assert "deleted#chunk-0" not in result["citations"]

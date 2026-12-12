@@ -235,12 +235,17 @@ def graph_context_retriever(state: GraphState) -> dict[str, Any]:
     neo4j_context: list[dict[str, Any]] = []
     try:
         if adapter.configured:
-            neo4j_context = adapter.search_context(state.get("query", ""))
-            context.extend({"source": "neo4j", **item} for item in neo4j_context)
+            neo4j_context = adapter.search_context(
+                state.get("query", ""),
+                document_ids=[document["document_id"] for document in store.list_documents()],
+            )
+            context.extend({**item, "source": "neo4j"} for item in neo4j_context)
         status = adapter.status()
     except (AttributeError, ValueError, RuntimeError, OSError):
         # The graph is an enhancement; lexical retrieval must keep working.
         status = {**status, "enabled": False, "reason": "query_unavailable"}
+    finally:
+        adapter.close()
     # Keep the existing ``enabled`` field tied to the optional Neo4j adapter so
     # current API clients retain their meaning, and expose local GraphRAG state
     # alongside it.
@@ -257,44 +262,53 @@ def real_retriever(state: GraphState) -> dict[str, Any]:
     """Fuse lexical evidence with citation-linked GraphRAG context."""
 
     store = state.get("document_store") or get_document_store()
-    lexical = store.search(state.get("query", ""))
+    passages = {item["citation"]: item for item in store.passages()}
+    ranked = store.retriever.retrieve(state.get("query", ""), list(passages.values()), limit=15)
     graph_context = state.get("graph_context", [])
-    by_citation = {item["citation"]: dict(item) for item in lexical if item.get("citation")}
-    for rank, item in enumerate(graph_context):
+    by_citation = {}
+    for rank, item in enumerate(ranked, start=1):
+        sources = []
+        if item["lexical_score"] > 0 and item["retriever_mode"] != "vector":
+            sources.append("bm25")
+        if item["vector_score"] is not None:
+            sources.append(item["retrieval"]["vector_backend"])
+        by_citation[item["citation"]] = {
+            **item,
+            "score": 1 / (10 + rank),
+            "retrieval_sources": sources,
+        }
+    ranks: dict[str, int] = {}
+    for item in graph_context:
+        source = item.get("source", "graph_rag")
+        ranks[source] = ranks.get(source, 0) + 1
         citation = item.get("citation")
-        if not citation:
+        if citation not in passages:
             continue
-        existing = by_citation.get(citation)
-        graph_score = round(1.0 / (rank + 1), 6)
-        if existing is not None:
-            existing["graph_score"] = graph_score
-            existing["retrieval_sources"] = sorted(set(existing.get("retrieval_sources", [])) | {"bm25", "graph_rag"})
-            existing["graph_paths"] = item.get("graph_paths", [])
-            existing["retrieval"] = {**existing.get("retrieval", {}), "graph_score": graph_score}
-            continue
-        by_citation[citation] = {
-            "citation": citation,
-            "chunk_id": item.get("chunk_id"),
-            "document_id": item.get("document_id"),
-            "filename": item.get("filename", ""),
-            "chunk_index": item.get("chunk_index", 0),
-            "text": item.get("text", ""),
-            "score": graph_score,
+        existing = by_citation.setdefault(citation, {
+            **passages[citation],
+            "score": 0.0,
             "lexical_score": 0.0,
             "vector_score": None,
             "retriever_mode": "graph_rag",
-            "retrieval_sources": ["graph_rag"],
-            "graph_score": graph_score,
-            "graph_paths": item.get("graph_paths", []),
+            "retrieval_sources": [],
+            "graph_paths": [],
             "matched_terms": item.get("matched_entities", []),
             "retrieval": {
                 "mode": "graph_rag",
                 "lexical_score": 0.0,
                 "vector_score": None,
-                "graph_score": graph_score,
                 "vector_backend": "disabled",
             },
-        }
+        })
+        prior = existing.get("graph_score", 0.0)
+        graph_score = max(prior, 1 / (10 + ranks[source]))
+        existing["score"] += graph_score - prior
+        existing["graph_score"] = graph_score
+        existing["retrieval"]["graph_score"] = graph_score
+        if source not in existing["retrieval_sources"]:
+            existing["retrieval_sources"].append(source)
+        paths = existing.setdefault("graph_paths", [])
+        paths.extend(path for path in item.get("graph_paths", []) if path not in paths)
     evidence = list(by_citation.values())
     evidence.sort(key=lambda item: (-float(item.get("score", 0.0)), str(item.get("citation", ""))))
     return {"evidence": evidence[:5]}

@@ -18,6 +18,11 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, Iterable, Mapping
 
+try:
+    from .graph_adapter import GRAPH_OPERATION_ERRORS, Neo4jConfig
+except ImportError:
+    from graph_adapter import GRAPH_OPERATION_ERRORS, Neo4jConfig
+
 
 _ENTITY_RE = re.compile(
     r"\b(?:[A-Z][A-Za-z0-9]*(?:[-'][A-Za-z0-9]+)?)(?:\s+[A-Z][A-Za-z0-9]*(?:[-'][A-Za-z0-9]+)?){0,3}\b"
@@ -441,6 +446,8 @@ class GraphRAGIndex:
                 return False
             self._remove_document_from_state(state, document_id)
             self._write(state)
+        if self.neo4j_writer is not None:
+            self.neo4j_writer.delete(document_id)
         return True
 
     delete = delete_document
@@ -595,15 +602,26 @@ UPSERT_CHUNK_CYPHER = (
 )
 UPSERT_ENTITY_CYPHER = (
     "MERGE (entity:Entity {entity_id: $entity_id}) "
-    "SET entity.name = $name, entity.entity_type = $entity_type, "
-    "entity.chunk_ids = $chunk_ids, entity.citations = $citations"
+    "SET entity.name = $name, entity.entity_type = $entity_type"
 )
 UPSERT_RELATION_CYPHER = (
     "MATCH (source:Entity {entity_id: $source_entity_id}), "
     "(target:Entity {entity_id: $target_entity_id}) "
     "MERGE (source)-[relation:RELATED_TO {relation_id: $relation_id}]->(target) "
-    "SET relation.relation_type = $relation_type, relation.chunk_ids = $chunk_ids, "
-    "relation.citations = $citations"
+    "SET relation.relation_type = $relation_type, "
+    "relation.citations = reduce(ids = coalesce(relation.citations, []), id IN $citations | "
+    "CASE WHEN id IN ids THEN ids ELSE ids + id END)"
+)
+DELETE_RELATION_CITATIONS_CYPHER = (
+    "MATCH ()-[edge:RELATED_TO]->() "
+    "WHERE any(id IN edge.citations WHERE split(id, '#')[0] = $document_id) "
+    "SET edge.citations = [id IN edge.citations WHERE split(id, '#')[0] <> $document_id] "
+    "FOREACH (_ IN CASE WHEN size(edge.citations) = 0 THEN [1] ELSE [] END | DELETE edge)"
+)
+DELETE_DOCUMENT_CYPHER = (
+    "MATCH (document:Document {document_id: $document_id}) "
+    "OPTIONAL MATCH (document)-[:HAS_CHUNK]->(chunk:Chunk) "
+    "DETACH DELETE chunk, document"
 )
 
 
@@ -642,7 +660,12 @@ class Neo4jGraphWriter:
         try:
             from neo4j import GraphDatabase  # type: ignore[import-not-found]
 
-            self._driver = GraphDatabase.driver(self.uri, auth=(self.username, self.password))
+            timeout = Neo4jConfig.from_env().timeout_seconds
+            self._driver = GraphDatabase.driver(
+                self.uri, auth=(self.username, self.password),
+                connection_timeout=timeout, connection_acquisition_timeout=timeout,
+                max_transaction_retry_time=0,
+            )
         except (ImportError, OSError, RuntimeError, ValueError):
             self._disabled_reason = "driver_unavailable"
             return None
@@ -659,31 +682,52 @@ class Neo4jGraphWriter:
         driver = self._ensure_driver()
         if driver is None:
             return False
+
+        def project(tx: Any) -> None:
+            tx.run(
+                UPSERT_DOCUMENT_CYPHER,
+                document_id=document["document_id"],
+                filename=document.get("filename", ""),
+                extension=document.get("extension", ""),
+                content_sha256=document.get("content_sha256", ""),
+            ).consume()
+            for chunk in document.get("chunks", []):
+                tx.run(UPSERT_CHUNK_CYPHER, **dict(chunk)).consume()
+            for entity in entities:
+                tx.run(
+                    UPSERT_ENTITY_CYPHER,
+                    entity_id=entity["entity_id"],
+                    name=entity["name"],
+                    entity_type=entity.get("type", "CONCEPT"),
+                ).consume()
+            for relation in relations:
+                tx.run(UPSERT_RELATION_CYPHER, **dict(relation)).consume()
+
         try:
             with driver.session(database=self.database) as session:
-                session.run(
-                    UPSERT_DOCUMENT_CYPHER,
-                    document_id=document["document_id"],
-                    filename=document.get("filename", ""),
-                    extension=document.get("extension", ""),
-                    content_sha256=document.get("content_sha256", ""),
-                ).consume()
-                for chunk in document.get("chunks", []):
-                    session.run(UPSERT_CHUNK_CYPHER, **dict(chunk)).consume()
-                for entity in entities:
-                    session.run(
-                        UPSERT_ENTITY_CYPHER,
-                        entity_id=entity["entity_id"],
-                        name=entity["name"],
-                        entity_type=entity.get("type", "CONCEPT"),
-                        chunk_ids=list(entity.get("chunk_ids", [])),
-                        citations=list(entity.get("citations", [])),
-                    ).consume()
-                for relation in relations:
-                    session.run(UPSERT_RELATION_CYPHER, **dict(relation)).consume()
-        except (OSError, RuntimeError, TimeoutError, ValueError):
+                session.execute_write(project)
+        except GRAPH_OPERATION_ERRORS:
             self._disabled_reason = "write_unavailable"
             return False
+        self._disabled_reason = None
+        return True
+
+    def delete(self, document_id: str) -> bool:
+        driver = self._ensure_driver()
+        if driver is None:
+            return False
+
+        def remove(tx: Any) -> None:
+            tx.run(DELETE_RELATION_CITATIONS_CYPHER, document_id=document_id).consume()
+            tx.run(DELETE_DOCUMENT_CYPHER, document_id=document_id).consume()
+
+        try:
+            with driver.session(database=self.database) as session:
+                session.execute_write(remove)
+        except GRAPH_OPERATION_ERRORS:
+            self._disabled_reason = "write_unavailable"
+            return False
+        self._disabled_reason = None
         return True
 
     def status(self) -> dict[str, Any]:

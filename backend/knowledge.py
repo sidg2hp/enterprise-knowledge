@@ -355,10 +355,11 @@ class DocumentStore:
             self.graph_rag.delete_document(document_id)
             return True
 
-    def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+    def passages(self) -> list[dict[str, Any]]:
+        """Read authoritative citation records under the document store lock."""
         with self._lock:
             documents = self._read()["documents"].values()
-            records = [
+            return [
                 {
                     "citation": chunk["citation"],
                     "chunk_id": chunk["chunk_id"],
@@ -370,7 +371,8 @@ class DocumentStore:
                 for document in documents
                 for chunk in document.get("chunks", [])
             ]
-        return self.retriever.retrieve(query, records, max(1, limit))
+    def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+        return self.retriever.retrieve(query, self.passages(), max(1, limit))
 
     def graph_search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
         """Retrieve graph-linked chunks, preserving their source identifiers."""
@@ -379,6 +381,17 @@ class DocumentStore:
 
     def graph_status(self) -> dict[str, Any]:
         return self.graph_rag.status()
+
+    def refresh_graph_projection(self) -> None:
+        """Backfill Neo4j from the document store when a configured server starts."""
+        writer = self.graph_rag.neo4j_writer
+        if writer is None or not writer.configured:
+            return
+        with self._lock:
+            for document in self._read()["documents"].values():
+                self.graph_rag.index_document(document)
+                if writer.status()["reason"] is not None:
+                    break
 
 
 _default_store = DocumentStore()
