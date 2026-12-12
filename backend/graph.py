@@ -1,14 +1,8 @@
-"""Deterministic multi-domain LangGraph workflow for grounded queries.
-
-The workflow has a small specialist node for each supported domain, followed by
-one shared retrieval/synthesis/evaluation path.  Specialists add routing
-metadata, not invented answers.  The persisted lexical store remains the
-source of cited evidence. A local GraphRAG index contributes graph-linked
-context by default, while the optional Neo4j adapter can augment it.
-"""
+"""Route enterprise questions through domain specialists and grounded retrieval."""
 
 from __future__ import annotations
 
+from pathlib import PurePath
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -92,26 +86,32 @@ _DOMAIN_PROFILES: dict[str, dict[str, str]] = {
     "HR": {
         "specialist": "hr_agent",
         "focus": "people, recruiting, employee, and talent records",
+        "answer_focus": "Identify the applicable role, employee group, or hiring stage when supported.",
     },
     "POLICY": {
         "specialist": "policy_agent",
         "focus": "rules, controls, procedures, and compliance guidance",
+        "answer_focus": "State the applicable rule, its scope, and any exceptions explicitly documented.",
     },
     "PRECEDENT": {
         "specialist": "precedent_agent",
         "focus": "prior decisions, historical cases, and institutional precedent",
+        "answer_focus": "Identify the closest prior decision and any documented differences from this case.",
     },
     "FINANCE": {
         "specialist": "finance_agent",
         "focus": "budgets, costs, financial operations, and forecasts",
+        "answer_focus": "Preserve documented amounts, units, periods, and approval requirements.",
     },
     "ENGINEERING": {
         "specialist": "engineering_agent",
         "focus": "software, systems, architecture, and technical operations",
+        "answer_focus": "Preserve documented prerequisites, operational steps, and affected systems.",
     },
     "GENERAL": {
         "specialist": "general_agent",
         "focus": "cross-functional enterprise knowledge",
+        "answer_focus": "Answer the question directly and retain any documented conditions.",
     },
 }
 
@@ -122,6 +122,8 @@ class GraphState(TypedDict, total=False):
     domain: str
     domain_metadata: dict[str, Any]
     agent_metadata: dict[str, Any]
+    preferred_document_terms: tuple[str, ...]
+    answer_focus: str
     evidence: list[dict[str, Any]]
     graph_context: list[dict[str, Any]]
     graph_context_status: dict[str, Any]
@@ -185,6 +187,8 @@ def _specialist_node(state: GraphState, domain: str) -> dict[str, Any]:
             "focus": profile["focus"],
             "mode": "deterministic_extract_then_synthesize",
         },
+        "preferred_document_terms": _DOMAIN_KEYWORDS.get(domain, ()),
+        "answer_focus": profile["answer_focus"],
     }
 
 
@@ -310,6 +314,11 @@ def real_retriever(state: GraphState) -> dict[str, Any]:
         paths = existing.setdefault("graph_paths", [])
         paths.extend(path for path in item.get("graph_paths", []) if path not in paths)
     evidence = list(by_citation.values())
+    for item in evidence:
+        filename = PurePath(item["filename"]).stem.replace("_", " ")
+        if _keyword_matches(filename, state.get("preferred_document_terms", ())):
+            item["score"] += 0.01
+            item["retrieval"]["domain_preferred"] = True
     evidence.sort(key=lambda item: (-float(item.get("score", 0.0)), str(item.get("citation", ""))))
     return {"evidence": evidence[:5]}
 
@@ -331,6 +340,7 @@ def synthesizer(state: GraphState) -> dict[str, Any]:
         state.get("domain", "GENERAL"),
         evidence,
         state.get("graph_context", []),
+        answer_focus=state.get("answer_focus", ""),
     )
     if generated:
         response = generated
