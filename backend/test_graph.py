@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -109,3 +110,40 @@ def test_query_returns_quality_and_operational_metadata(store):
     assert payload["retrieval"]["mode"] == "bm25"
     assert payload["graph_context"]["status"]["enabled"] is False
     assert payload["evaluation"]["citation_validity"] == 1.0
+
+
+@pytest.mark.parametrize(("outcome", "mode"), [
+    ("passed", "ollama"),
+    ("rejected", "extractive-fallback"),
+    ("invalid_inline_citations", "extractive-fallback"),
+    ("unavailable", "extractive-fallback"),
+])
+def test_model_answers_are_gated_by_inline_citations_and_review(store, monkeypatch, outcome, mode):
+    document = store.upsert(ingest_document("policy.md", b"Remote work is limited to three days."))
+    citation = document["chunks"][0]["citation"]
+    used_citation = "unknown#chunk-0" if outcome == "invalid_inline_citations" else citation
+    days = 30 if outcome == "rejected" else 3
+    draft = f"Remote work is limited to {days} days [{used_citation}]."
+    reviewed = []
+
+    def generate(self, messages, *, json_output=False):
+        if not json_output:
+            return draft
+        reviewed.append(json.loads(messages[1]["content"]))
+        if outcome == "unavailable":
+            return '{"grounded":"yes"}'
+        return json.dumps({"grounded": outcome == "passed", "citations_accurate": outcome == "passed"})
+
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://example.invalid")
+    monkeypatch.setattr("llm.OllamaChatAdapter.generate", generate)
+    result = TestClient(app).post("/query", json={"query": "What is the remote work policy?"}).json()
+
+    assert result["generation_mode"] == mode
+    assert result["evaluation"]["draft_review"]["status"] == outcome
+    assert result["citations"] == [citation]
+    assert "30 days" not in result["response"]
+    assert "unknown#chunk-0" not in result["response"]
+    if outcome == "invalid_inline_citations":
+        assert reviewed == []
+    else:
+        assert reviewed[0]["sources"] == {citation: "Remote work is limited to three days."}

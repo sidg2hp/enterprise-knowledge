@@ -105,6 +105,7 @@ def run_query(req: QueryRequest, request: Request):
         evaluation = evaluate_grounding(
             result.get("response", ""), evidence, citations, result.get("abstained", False)
         )
+        evaluation["draft_review"] = result.get("draft_review", {"status": "not_run"})
         latency_ms = (perf_counter() - started) * 1000
         event_logger.query(
             request_id,

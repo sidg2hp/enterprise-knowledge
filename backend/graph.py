@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import PurePath
 from typing import Any, TypedDict
 
@@ -10,11 +11,13 @@ from langgraph.graph import END, StateGraph
 try:  # Support both `uvicorn main:app` from backend/ and package imports.
     from .graph_adapter import get_graph_adapter
     from .knowledge import get_document_store
-    from .llm import try_generate_grounded_answer
+    from .evaluation import validate_citations
+    from .llm import AnswerReview, review_grounded_answer, try_generate_grounded_answer
 except ImportError:  # pragma: no cover - exercised by the direct server command
     from graph_adapter import get_graph_adapter
     from knowledge import get_document_store
-    from llm import try_generate_grounded_answer
+    from evaluation import validate_citations
+    from llm import AnswerReview, review_grounded_answer, try_generate_grounded_answer
 
 
 DOMAINS = ("HR", "POLICY", "PRECEDENT", "FINANCE", "ENGINEERING", "GENERAL")
@@ -131,13 +134,16 @@ class GraphState(TypedDict, total=False):
     citations: list[str]
     abstained: bool
     generation_mode: str
+    draft_review: AnswerReview
+
+
+_ABSTENTION = "I don't have enough evidence in the knowledge base to answer that."
+_CITATION_MARKER = re.compile(r"\[([^\[\]\r\n]+)\]")
 
 
 def _keyword_matches(query: str, keywords: tuple[str, ...]) -> list[str]:
     # Word boundaries avoid classifying "costume" as FINANCE because it starts
     # with "cost", while keeping the matching rules deterministic and inspectable.
-    import re
-
     lowered = query.lower()
     return [word for word in keywords if re.search(rf"\b{re.escape(word)}\b", lowered)]
 
@@ -324,60 +330,56 @@ def real_retriever(state: GraphState) -> dict[str, Any]:
 
 
 def synthesizer(state: GraphState) -> dict[str, Any]:
-    """Use one shared, extractive synthesis path for every specialist."""
-
+    """Draft an answer for the evaluation node to verify."""
     evidence = state.get("evidence", [])
     if not evidence:
-        return {
-            "response": "I don't have enough evidence in the knowledge base to answer that.",
-            "citations": [],
-            "abstained": True,
-            "generation_mode": "abstention",
-        }
-    citations = [item["citation"] for item in evidence]
+        return _abstain("abstention")
     generated, generation_mode = try_generate_grounded_answer(
         state.get("query", ""),
         state.get("domain", "GENERAL"),
         evidence,
-        state.get("graph_context", []),
+        [
+            {"citation": item["citation"], "paths": item["graph_paths"]}
+            for item in evidence if item.get("graph_paths")
+        ],
         answer_focus=state.get("answer_focus", ""),
     )
+    if generated == "INSUFFICIENT_EVIDENCE":
+        return _abstain("ollama-abstention")
     if generated:
-        response = generated
-        missing_citations = [citation for citation in citations if citation not in response]
-        if missing_citations:
-            response = f"{response}\nSources: {', '.join(f'[{citation}]' for citation in missing_citations)}"
-    else:
-        excerpts = [f"{item['text']} [{item['citation']}]" for item in evidence]
-        graph_paths = [path for item in evidence for path in item.get("graph_paths", [])]
-        graph_summary = ""
-        if graph_paths:
-            relations = [
-                f"{relation['source']} {relation['relation'].replace('_', ' ')} {relation['target']}"
-                for path in graph_paths
-                for relation in path.get("relations", [])
-                if relation.get("source") and relation.get("target")
-            ]
-            if relations:
-                graph_summary = " GraphRAG connected: " + "; ".join(dict.fromkeys(relations)) + "."
-        response = "Based on the knowledge base:" + graph_summary + " " + " ".join(excerpts)
+        return {"response": generated, "generation_mode": generation_mode}
+    return _extractive_answer(evidence, generation_mode)
+
+
+def _abstain(mode: str) -> dict[str, Any]:
+    return {"response": _ABSTENTION, "citations": [], "abstained": True, "generation_mode": mode}
+
+
+def _extractive_answer(evidence: list[dict[str, Any]], mode: str) -> dict[str, Any]:
+    excerpts = [f"{item['text']} [{item['citation']}]" for item in evidence]
     return {
-        "response": response,
-        "citations": citations,
+        "response": "Based on the knowledge base: " + " ".join(excerpts),
+        "citations": [item["citation"] for item in evidence],
         "abstained": False,
-        "generation_mode": generation_mode,
+        "generation_mode": mode,
     }
 
 
 def evaluator(state: GraphState) -> dict[str, Any]:
-    """Keep citations tied to returned evidence and enforce abstention."""
-
+    """Validate inline citation IDs and gate model answers on semantic review."""
+    if state.get("generation_mode") != "ollama":
+        return {"draft_review": {"status": "not_run"}}
     evidence = state.get("evidence", [])
-    evidence_citations = [item["citation"] for item in evidence]
-    citations = [citation for citation in state.get("citations", []) if citation in evidence_citations]
-    if not evidence:
-        return {"citations": [], "abstained": True}
-    return {"citations": citations, "abstained": not bool(citations)}
+    answer = state.get("response", "")
+    citations = list(dict.fromkeys(_CITATION_MARKER.findall(answer)))
+    if not citations or not validate_citations(citations, evidence).valid:
+        review: AnswerReview = {"status": "invalid_inline_citations", "citations_accurate": False}
+    else:
+        cited = [item for item in evidence if item["citation"] in citations]
+        review = review_grounded_answer(state.get("query", ""), answer, cited)
+        if review["status"] == "passed":
+            return {"citations": citations, "abstained": False, "draft_review": review}
+    return {**_extractive_answer(evidence, "extractive-fallback"), "draft_review": review}
 
 
 workflow = StateGraph(GraphState)
