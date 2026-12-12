@@ -22,13 +22,15 @@ except ImportError:  # pragma: no cover - exercised by the direct server command
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     store = get_document_store()
-    await run_in_threadpool(store.refresh_graph_projection)
-    yield
-    writer = store.graph_rag.neo4j_writer
-    if writer is not None:
-        writer.close()
+    try:
+        await run_in_threadpool(store.refresh_graph_projection)
+        yield
+    finally:
+        writer = store.graph_rag.neo4j_writer
+        if writer is not None:
+            await run_in_threadpool(writer.close)
 
 
 app = FastAPI(

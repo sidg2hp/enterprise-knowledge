@@ -90,7 +90,7 @@ flowchart TD
 ## Prerequisites
 
 - Docker Engine with Compose, or
-- Python 3.10.8 (pinned in `backend/.python-version`) and Node.js 24.x for the frontend.
+- The Python version pinned in `backend/.python-version` and Node.js 24.x for the frontend.
 
 No API keys are required for the tested local flow.
 
