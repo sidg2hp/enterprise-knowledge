@@ -102,6 +102,7 @@ No API keys are required for the tested local flow.
 
 ```bash
 cp .env.example .env
+# Set NEO4J_PASSWORD in .env to a unique, randomly generated password.
 docker compose up --build
 ```
 
